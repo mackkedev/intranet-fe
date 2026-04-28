@@ -38,8 +38,15 @@
                   <td>
                     <table cellpadding="0" cellspacing="0" border="0">
                       <tr>
+                        <!-- Logo circle — table-based for email client compatibility -->
                         <td style="vertical-align:middle;padding-right:10px;">
-                          <div style="width:32px;height:32px;border-radius:50%;background-color:#7c3aed;text-align:center;line-height:32px;font-size:14px;font-weight:800;color:#ffffff;display:inline-block;">N</div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="32" height="32" style="width:32px;height:32px;border-radius:50%;background-color:#7c3aed;text-align:center;vertical-align:middle;font-size:14px;font-weight:800;color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;">
+                                N
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:middle;">
                           <span style="font-size:18px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">Netler</span>
@@ -55,7 +62,19 @@
             </td>
           </tr>
 
-          <!-- Hero image / graphic band -->
+          <!-- Cover image (shown only when cover_image_url is set) -->
+          {{#if cover_image_url}}
+          <tr>
+            <td style="padding:0;line-height:0;">
+              <img src="{{cover_image_url}}"
+                   width="560"
+                   alt="{{post_title}}"
+                   style="display:block;width:100%;max-width:560px;height:auto;border:0;outline:none;text-decoration:none;" />
+            </td>
+          </tr>
+          {{/if}}
+
+          <!-- Hero band -->
           <tr>
             <td style="background:linear-gradient(135deg,#1a1033 0%,#0f1a2e 50%,#0f0f13 100%);padding:40px 40px 36px;border-bottom:1px solid #2a2a38;">
 
@@ -78,19 +97,17 @@
                 {{excerpt}}
               </p>
 
-              <!-- Author row — initials avatar -->
+              <!-- Author row — table-based avatar circle for email client compatibility -->
               <table cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="vertical-align:middle;padding-right:10px;">
-                    <!--
-                      NOTE: {{author_initials}} should be generated server-side
-                      from author_name. E.g. "Marcus Karlsson" → "MK"
-                      Add this variable in MailerSendService when building
-                      the template variables map.
-                    -->
-                    <div style="width:32px;height:32px;border-radius:50%;background-color:#2a1f4a;border:1px solid #4c1d95;text-align:center;line-height:32px;font-size:11px;font-weight:700;color:#c4b5fd;display:inline-block;">
-                      {{author_initials}}
-                    </div>
+                    <table cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td width="32" height="32" style="width:32px;height:32px;border-radius:50%;background-color:#2a1f4a;border:1px solid #4c1d95;text-align:center;vertical-align:middle;font-size:11px;font-weight:700;color:#c4b5fd;font-family:'Segoe UI',Arial,sans-serif;">
+                          {{author_initials}}
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                   <td style="vertical-align:middle;">
                     <p style="margin:0 0 1px;font-size:13px;font-weight:600;color:#c0c0d0;">{{author_name}}</p>
