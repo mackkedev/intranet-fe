@@ -34,11 +34,17 @@
           <tr>
             <td style="background:linear-gradient(135deg,#2d1b69 0%,#1a1a24 60%);border-radius:16px 16px 0 0;padding:48px 40px 40px;border-bottom:1px solid #2a2a38;text-align:center;">
 
-              <!-- Logo -->
+              <!-- Logo — table-based for email client compatibility -->
               <table cellpadding="0" cellspacing="0" border="0" align="center" style="margin-bottom:32px;">
                 <tr>
                   <td style="vertical-align:middle;padding-right:10px;">
-                    <div style="width:36px;height:36px;border-radius:50%;background-color:#7c3aed;text-align:center;line-height:36px;font-size:16px;font-weight:800;color:#ffffff;display:inline-block;">N</div>
+                    <table cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td width="36" height="36" style="width:36px;height:36px;border-radius:50%;background-color:#7c3aed;text-align:center;vertical-align:middle;font-size:16px;font-weight:800;color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;">
+                          N
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                   <td style="vertical-align:middle;">
                     <p style="margin:0;font-size:20px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">Netler</p>
@@ -46,10 +52,10 @@
                 </tr>
               </table>
 
-              <!-- Icon circle -->
+              <!-- Welcome icon circle — table-based for email client compatibility -->
               <table cellpadding="0" cellspacing="0" border="0" align="center" style="margin-bottom:24px;">
                 <tr>
-                  <td style="width:72px;height:72px;background-color:#3b1f6e;border:2px solid #7c3aed;border-radius:50%;text-align:center;vertical-align:middle;font-size:32px;line-height:72px;">
+                  <td width="72" height="72" style="width:72px;height:72px;border-radius:50%;background-color:#3b1f6e;border:2px solid #7c3aed;text-align:center;vertical-align:middle;font-size:36px;font-family:'Segoe UI',Arial,sans-serif;">
                     👋
                   </td>
                 </tr>
@@ -83,9 +89,13 @@
                     <table cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td style="vertical-align:middle;padding-right:16px;">
-                          <div style="width:40px;height:40px;background:linear-gradient(135deg,#3b1f6e,#1e1e2e);border:1px solid #4c1d95;border-radius:10px;text-align:center;line-height:40px;font-size:20px;">
-                            👤
-                          </div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="40" height="40" style="width:40px;height:40px;background-color:#1e1e2e;border:1px solid #4c1d95;border-radius:10px;text-align:center;vertical-align:middle;font-size:20px;font-family:'Segoe UI',Arial,sans-serif;">
+                                👤
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:middle;">
                           <p style="margin:0 0 2px;font-size:14px;font-weight:600;color:#ffffff;">Din profil</p>
@@ -102,9 +112,13 @@
                     <table cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td style="vertical-align:middle;padding-right:16px;">
-                          <div style="width:40px;height:40px;background:linear-gradient(135deg,#3b1f6e,#1e1e2e);border:1px solid #4c1d95;border-radius:10px;text-align:center;line-height:40px;font-size:20px;">
-                            🌴
-                          </div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="40" height="40" style="width:40px;height:40px;background-color:#1e1e2e;border:1px solid #4c1d95;border-radius:10px;text-align:center;vertical-align:middle;font-size:20px;font-family:'Segoe UI',Arial,sans-serif;">
+                                🌴
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:middle;">
                           <p style="margin:0 0 2px;font-size:14px;font-weight:600;color:#ffffff;">Semester &amp; ledighet</p>
@@ -121,9 +135,13 @@
                     <table cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td style="vertical-align:middle;padding-right:16px;">
-                          <div style="width:40px;height:40px;background:linear-gradient(135deg,#3b1f6e,#1e1e2e);border:1px solid #4c1d95;border-radius:10px;text-align:center;line-height:40px;font-size:20px;">
-                            🔔
-                          </div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="40" height="40" style="width:40px;height:40px;background-color:#1e1e2e;border:1px solid #4c1d95;border-radius:10px;text-align:center;vertical-align:middle;font-size:20px;font-family:'Segoe UI',Arial,sans-serif;">
+                                🔔
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:middle;">
                           <p style="margin:0 0 2px;font-size:14px;font-weight:600;color:#ffffff;">Nyheter &amp; evenemang</p>
@@ -136,36 +154,61 @@
 
               </table>
 
-              <!-- Google sign-in box -->
+              <!-- Sign-in steps -->
               <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#1e1a2e;border:1px solid #4c1d95;border-radius:12px;margin-bottom:28px;">
                 <tr>
                   <td style="padding:20px 24px;">
                     <p style="margin:0 0 16px;font-size:12px;font-weight:600;color:#7c3aed;letter-spacing:0.8px;text-transform:uppercase;">Så här loggar du in</p>
                     <table cellpadding="0" cellspacing="0" border="0">
+
+                      <!-- Step 1 -->
                       <tr>
                         <td style="vertical-align:top;padding-right:14px;padding-top:2px;">
-                          <div style="width:22px;height:22px;border-radius:50%;background-color:#3b1f6e;border:1px solid #7c3aed;text-align:center;line-height:22px;font-size:11px;font-weight:700;color:#c4b5fd;">1</div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="22" height="22" style="width:22px;height:22px;border-radius:50%;background-color:#3b1f6e;border:1px solid #7c3aed;text-align:center;vertical-align:middle;font-size:11px;font-weight:700;color:#c4b5fd;font-family:'Segoe UI',Arial,sans-serif;">
+                                1
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:top;padding-bottom:14px;">
                           <p style="margin:0;font-size:13px;color:#c0c0d0;line-height:1.6;">Gå till intranätet via knappen nedan.</p>
                         </td>
                       </tr>
+
+                      <!-- Step 2 -->
                       <tr>
                         <td style="vertical-align:top;padding-right:14px;padding-top:2px;">
-                          <div style="width:22px;height:22px;border-radius:50%;background-color:#3b1f6e;border:1px solid #7c3aed;text-align:center;line-height:22px;font-size:11px;font-weight:700;color:#c4b5fd;">2</div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="22" height="22" style="width:22px;height:22px;border-radius:50%;background-color:#3b1f6e;border:1px solid #7c3aed;text-align:center;vertical-align:middle;font-size:11px;font-weight:700;color:#c4b5fd;font-family:'Segoe UI',Arial,sans-serif;">
+                                2
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:top;padding-bottom:14px;">
                           <p style="margin:0;font-size:13px;color:#c0c0d0;line-height:1.6;">Klicka på <strong style="color:#ffffff;">Logga in med Google</strong>.</p>
                         </td>
                       </tr>
+
+                      <!-- Step 3 -->
                       <tr>
                         <td style="vertical-align:top;padding-right:14px;padding-top:2px;">
-                          <div style="width:22px;height:22px;border-radius:50%;background-color:#3b1f6e;border:1px solid #7c3aed;text-align:center;line-height:22px;font-size:11px;font-weight:700;color:#c4b5fd;">3</div>
+                          <table cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td width="22" height="22" style="width:22px;height:22px;border-radius:50%;background-color:#3b1f6e;border:1px solid #7c3aed;text-align:center;vertical-align:middle;font-size:11px;font-weight:700;color:#c4b5fd;font-family:'Segoe UI',Arial,sans-serif;">
+                                3
+                              </td>
+                            </tr>
+                          </table>
                         </td>
                         <td style="vertical-align:top;">
                           <p style="margin:0;font-size:13px;color:#c0c0d0;line-height:1.6;">Välj ditt jobbkonto <strong style="color:#ffffff;">{{employee_email}}</strong> för att logga in.</p>
                         </td>
                       </tr>
+
                     </table>
                   </td>
                 </tr>
