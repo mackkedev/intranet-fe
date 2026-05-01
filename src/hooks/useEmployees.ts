@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
-import type { Employee, BankInfo, Education, Assignment, BenefitDto, ApiResponse } from '@/types'
+import type { Employee, BankInfo, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest } from '@/types'
 
 // ── Extended detail response ──────────────────────────────────
 
@@ -85,17 +85,23 @@ export function useDeleteEducation() {
 export function useInviteEmployee() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: {
-      firstName: string
-      lastName:  string
-      email:     string
-      jobTitle?: string
-      role:      'ADMIN' | 'EMPLOYEE'
-      startDate?: string
-    }) =>
+    mutationFn: (data: InviteEmployeeRequest) =>
       api.post<ApiResponse<Employee>>('/api/employees', data)
          .then(r => r.data.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['employees'] }),
+  })
+}
+
+export function useRetryFortnoxCreate(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api.post<ApiResponse<Employee>>(`/api/employees/${id}/retry-fortnox`)
+         .then(r => r.data.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['employees', id] })
+      qc.invalidateQueries({ queryKey: ['employees'] })
+    },
   })
 }
 

@@ -14,7 +14,7 @@ import {
   useBenefits,
   useUpsertBenefits,
 } from '@/hooks/useEmployees'
-import { useMyVacations } from '@/hooks/useVacations'
+
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui'
 import { EditProfileModal } from '@/components/employees/EditProfileModal'
@@ -25,7 +25,6 @@ import type { Education, BenefitDto } from '@/types'
 
 // ── Constants ─────────────────────────────────────────────────
 
-const VACATION_DAYS_TOTAL = 25
 
 const BENEFIT_ICONS: Record<string, string> = {
   friskvård: '🏃', telefon: '📱', hörlurar: '🎧',
@@ -38,14 +37,6 @@ const EDU_COLORS = [
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function calcVacationDaysLeft(vacations: import('@/types').VacationDto[] | undefined): number {
-  if (!vacations) return VACATION_DAYS_TOTAL
-  const year = new Date().getFullYear()
-  const used = vacations
-    .filter(v => v.status === 'APPROVED' && new Date(v.startDate).getFullYear() === year)
-    .reduce((sum, v) => sum + v.daysCount, 0)
-  return Math.max(0, VACATION_DAYS_TOTAL - used)
-}
 
 function benefitIcon(name: string): string {
   const key = name.toLowerCase()
@@ -269,13 +260,9 @@ export function ProfilePage() {
   const qc = useQueryClient()
 
   const { data: me, isLoading } = useMe()
-  const { data: myVacations }   = useMyVacations()
-
   const employee  = me ?? authEmployee
   const bankInfo  = me?.bankInfo  ?? null
   const education = me?.education ?? []
-  const daysLeft  = calcVacationDaysLeft(myVacations)
-
   // Benefits
   const { data: benefits }  = useBenefits(employee?.id ?? '')
   const upsertBenefits      = useUpsertBenefits(employee?.id ?? '')
@@ -342,8 +329,6 @@ export function ProfilePage() {
       { onSuccess: () => setEditingBenefits(false) }
     )
   }
-
-  const usedDays = VACATION_DAYS_TOTAL - daysLeft
 
   return (
     <>
@@ -415,25 +400,6 @@ export function ProfilePage() {
               )}
             </div>
 
-            {/* Vacation box */}
-            <div className="border-t border-subtle px-5 py-4">
-              <div className="bg-bg border border-subtle rounded-lg p-3.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-text-3 mb-2">Semester</p>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-2xl font-bold text-text-1 leading-none">{daysLeft}</span>
-                  <span className="text-[11px] text-text-3">/ {VACATION_DAYS_TOTAL} dagar kvar</span>
-                </div>
-                <div className="w-full bg-bg-hover rounded-full h-1 mt-2.5">
-                  <div
-                    className="bg-purple-light h-1 rounded-full transition-all"
-                    style={{ width: `${(daysLeft / VACATION_DAYS_TOTAL) * 100}%` }}
-                  />
-                </div>
-                <p className="text-[10px] text-text-3 mt-1.5">
-                  {usedDays} {usedDays === 1 ? 'dag' : 'dagar'} använda i år
-                </p>
-              </div>
-            </div>
           </aside>
 
           {/* ── Main content ──────────────────────────────────── */}

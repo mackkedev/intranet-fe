@@ -4,6 +4,7 @@ import { format } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { motion } from 'framer-motion'
 import { useEmployees } from '@/hooks/useEmployees'
+import { useAuth } from '@/context/AuthContext'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState, Button } from '@/components/ui'
 import { InviteEmployeeModal } from '@/components/employees/InviteEmployeeModal'
@@ -49,6 +50,7 @@ export function EmployeeListPage() {
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(false)
 
+  const { isSuperAdmin } = useAuth()
   const { data: employees, isLoading } = useEmployees()
 
   const filtered = (employees ?? []).filter(e => {
@@ -63,7 +65,7 @@ export function EmployeeListPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-text-1">Anställda</h1>
-          <Button onClick={() => setModal(true)}>Bjud in anställd</Button>
+          {isSuperAdmin && <Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
         </div>
 
         {/* Search */}
@@ -91,7 +93,7 @@ export function EmployeeListPage() {
           <EmptyState
             title="Inga anställda ännu"
             description="Bjud in din första teammedlem för att komma igång."
-            action={<Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
+            action={isSuperAdmin ? <Button onClick={() => setModal(true)}>Bjud in anställd</Button> : undefined}
           />
         ) : !filtered.length && query ? (
           <EmptyState

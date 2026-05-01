@@ -1,27 +1,42 @@
 // ── Employee ──────────────────────────────────────────────────
-export type Role = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
+export type Role        = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
+export type SalaryForm  = 'MAN' | 'TIM'
 
 export interface Employee {
-  id:                string
-  email:             string
-  role:              Role
-  isActive:          boolean
-  terminationDate:   string | null
-  employmentEndDate: string | null
-  createdAt:         string
-  profile:           EmployeeProfile | null
+  id:                 string
+  email:              string
+  role:               Role
+  isActive:           boolean
+  terminationDate:    string | null
+  employmentEndDate:  string | null
+  createdAt:          string
+  profile:            EmployeeProfile | null
+  salaryForm:         SalaryForm | null
+  fortnoxEmployeeId:  string | null
+  fortnoxCreateError: string | null
 }
 
 export interface EmployeeProfile {
-  firstName:        string
-  lastName:         string
-  phone:            string | null
-  address:          string | null
-  emergencyContact: string | null
-  avatarUrl:        string | null
-  startDate:        string | null
-  birthDate:        string | null
-  jobTitle:         string | null
+  firstName:          string
+  lastName:           string
+  phone:              string | null
+  address:            string | null
+  emergencyContact:   string | null
+  avatarUrl:          string | null
+  startDate:          string | null
+  birthDate:          string | null
+  jobTitle:           string | null
+  fortnoxEmployeeId:  string | null
+}
+
+export interface InviteEmployeeRequest {
+  firstName:       string
+  lastName:        string
+  email:           string
+  jobTitle?:       string
+  role:            'ADMIN' | 'EMPLOYEE'
+  salaryForm:      SalaryForm
+  employmentDate:  string | null
 }
 
 export interface BankInfo {
@@ -181,6 +196,7 @@ export interface AssignmentDto {
   startDate:   string
   endDate:     string | null
   status:      'ACTIVE' | 'ENDING_SOON' | 'ENDED'
+  hourlyRate:  number | null
 }
 
 export interface ClientGroupDto {
@@ -352,6 +368,98 @@ export interface PatchCandidateRequest {
   phone?: string | null
   notes?: string | null
   stage?: number
+}
+
+// ── Time Reports ──────────────────────────────────────────────
+export type DayType =
+  | 'NORMAL'
+  | 'INTERNAL'
+  | 'SICK'
+  | 'VACATION'
+  | 'VAB'
+  | 'PARENTAL'
+  | 'PATERNITY'
+  | 'LEAVE'
+  | 'PERMISSION'
+  | 'RED_DAY'
+export type InternalType = 'CONFERENCE' | 'EDUCATION' | 'MEETING'
+export type TimeReportStatus = 'DRAFT' | 'LOCKED'
+
+export interface TimeEntryDto {
+  id:           string
+  entryDate:    string
+  hours:        number
+  dayType:      DayType
+  internalType: InternalType | null
+  note:         string | null
+}
+
+export interface TimeReportDto {
+  id:                   string
+  employeeId:           string
+  employeeName:         string
+  employeeInitials:     string
+  fortnoxArticleNumber: number
+  year:                 number
+  month:                number
+  status:               TimeReportStatus
+  totalHours:           number | null
+  billableHours:        number | null
+  lockedAt:             string | null
+  fortnoxInvoiceId:     string | null
+  sentToFortnoxAt:      string | null
+  salarySubmittedAt:    string | null
+  salarySubmitError:    string | null
+  internalHours:        number | null
+  entries:              TimeEntryDto[]
+}
+
+export interface EntryInput {
+  entryDate:    string
+  hours:        number
+  dayType:      DayType
+  internalType: InternalType | null
+  note?:        string
+}
+
+export interface UpdateEntriesRequest {
+  entries: EntryInput[]
+}
+
+export interface PayrollSummaryDto {
+  reportId:             string | null
+  employeeId:           string
+  fullName:             string
+  initials:             string
+  fortnoxArticleNumber: number
+  jobTitle:             string | null
+  billableHours:        number | null
+  internalHours:        number | null
+  sickHours:            number | null
+  vabHours:             number | null
+  totalAbsenceHours:    number | null
+  hourlyRate:           number | null
+  totalAmount:          number | null
+  status:               TimeReportStatus | 'MISSING'
+  fortnoxInvoiceId:     string | null
+  sentToFortnoxAt:      string | null
+}
+
+export interface MonthSummaryDto {
+  year:         number
+  month:        number
+  employees:    PayrollSummaryDto[]
+  lockedCount:  number
+  draftCount:   number
+  missingCount: number
+  totalAmount:  number
+}
+
+export interface FortnoxConnectionDto {
+  connected:        boolean
+  organisationName: string | null
+  connectedAt:      string | null
+  tokenExpiresAt:   string | null
 }
 
 // ── API responses ─────────────────────────────────────────────
