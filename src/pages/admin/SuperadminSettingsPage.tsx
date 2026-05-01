@@ -14,7 +14,7 @@ import type { Employee, Role } from '@/types'
 
 function RoleBadge({ role }: { role: Role }) {
   if (role === 'SUPERADMIN')
-    return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-500/20">Superadmin</span>
+    return <span className="badge-superadmin">Superadmin</span>
   if (role === 'ADMIN')
     return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-bg text-purple-light border border-purple/20">Admin</span>
   return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-bg-hover text-text-2 border border-subtle">Anställd</span>

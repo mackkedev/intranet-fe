@@ -1,6 +1,7 @@
 // ── Employee ──────────────────────────────────────────────────
-export type Role        = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
-export type SalaryForm  = 'MAN' | 'TIM'
+export type Role            = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
+export type SalaryForm      = 'MAN' | 'TIM'
+export type ThemePreference = 'LIGHT' | 'DARK' | 'SYSTEM'
 
 export interface Employee {
   id:                 string
@@ -14,6 +15,7 @@ export interface Employee {
   salaryForm:         SalaryForm | null
   fortnoxEmployeeId:  string | null
   fortnoxCreateError: string | null
+  theme:              ThemePreference | null
 }
 
 export interface EmployeeProfile {

@@ -302,7 +302,7 @@ export function ProfilePage() {
                   : 'Anställd'
 
   const roleClass = employee.role === 'SUPERADMIN'
-    ? 'bg-amber-900/40 text-amber-300 border border-amber-500/20'
+    ? 'badge-superadmin'
     : employee.role === 'ADMIN'
     ? 'bg-purple-bg text-purple-light border border-purple/20'
     : 'bg-bg-hover text-text-2 border border-subtle'

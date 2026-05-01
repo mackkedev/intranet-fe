@@ -9,6 +9,8 @@ import { useToast } from '@/components/ui/Toast'
 import { useFortnoxStatus, useFortnoxAuthUrl } from '@/hooks/useFortnox'
 import { useEmployees, useUpdateEmployeeRole, useSetEmployeeActive } from '@/hooks/useEmployees'
 import { useAuth } from '@/context/AuthContext'
+import { useTheme } from '@/context/ThemeContext'
+import type { ThemePreference } from '@/types'
 import { Avatar } from '@/components/ui/Avatar'
 import { DeactivateEmployeeModal } from '@/components/employees/DeactivateEmployeeModal'
 import { formatSwedishDate } from '@/lib/dateUtils'
@@ -33,7 +35,7 @@ function isExpiringSoon(dateStr: string | null): boolean {
 
 function RoleBadge({ role }: { role: Role }) {
   if (role === 'SUPERADMIN')
-    return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-500/20">Superadmin</span>
+    return <span className="badge-superadmin">Superadmin</span>
   if (role === 'ADMIN')
     return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-purple-bg text-purple-light border border-purple/20">Admin</span>
   return <span className="text-xs px-2 py-0.5 rounded-full font-medium bg-bg-hover text-text-2 border border-subtle">Anställd</span>
@@ -223,6 +225,7 @@ export function SettingsPage() {
   }
 
   const activeStepIndex = oauthStep === 2 ? 1 : 0
+  const { preference, setTheme } = useTheme()
 
   const sorted = [...(employees ?? [])].sort((a, b) => {
     const order: Record<Role, number> = { SUPERADMIN: 0, ADMIN: 1, EMPLOYEE: 2 }
@@ -236,6 +239,50 @@ export function SettingsPage() {
         <h1 className="text-xl font-semibold text-text-1">Inställningar</h1>
         <p className="text-sm text-text-3 mt-0.5">Hantera integrationer, roller och kontostatus</p>
       </div>
+
+      {/* ── Utseende ── */}
+      <section>
+        <div className="mb-3">
+          <h2 className="text-sm font-semibold text-text-1">Utseende</h2>
+          <p className="text-xs text-text-3 mt-0.5">Välj hur appen ska se ut</p>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {([
+            { value: 'LIGHT',  label: 'Ljust',          icon: <IconSun />     },
+            { value: 'DARK',   label: 'Mörkt',          icon: <IconMoon />    },
+            { value: 'SYSTEM', label: 'Följ systemet',  icon: <IconMonitor /> },
+          ] as { value: ThemePreference; label: string; icon: React.ReactNode }[]).map(opt => {
+            const active = preference === opt.value
+            return (
+              <button
+                key={opt.value}
+                onClick={() => setTheme(opt.value)}
+                className={[
+                  'flex flex-col items-center gap-3 rounded-xl border px-4 py-5 transition-colors',
+                  active
+                    ? 'border-purple/50 bg-purple-bg'
+                    : 'border-subtle bg-bg-card hover:bg-bg-hover',
+                ].join(' ')}
+              >
+                <span className={active ? 'text-purple-light' : 'text-text-3'}>
+                  {opt.icon}
+                </span>
+                <span className={[
+                  'text-[13px] font-medium',
+                  active ? 'text-text-1' : 'text-text-2',
+                ].join(' ')}>
+                  {opt.label}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {preference === 'SYSTEM' && (
+          <p className="text-xs text-text-3 mt-2">
+            Anpassar sig automatiskt efter ditt operativsystems inställning.
+          </p>
+        )}
+      </section>
 
       {/* ── Integrationer ── */}
       <section>
@@ -379,6 +426,39 @@ function InfoRow({ label, value, warn }: { label: string; value: string; warn?: 
       <span className={warn ? 'text-warning' : 'text-text-2'}>{value}</span>
       {warn && <span className="text-warning text-[10px]">⚠ Snart utgånget</span>}
     </div>
+  )
+}
+
+function IconSun() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <circle cx="12" cy="12" r="4"/>
+      <line x1="12" y1="2"  x2="12" y2="4"/>
+      <line x1="12" y1="20" x2="12" y2="22"/>
+      <line x1="4.22" y1="4.22"  x2="5.64" y2="5.64"/>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+      <line x1="2"  y1="12" x2="4"  y2="12"/>
+      <line x1="20" y1="12" x2="22" y2="12"/>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+      <line x1="18.36" y1="5.64"  x2="19.78" y2="4.22"/>
+    </svg>
+  )
+}
+
+function IconMoon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+  )
+}
+
+function IconMonitor() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <rect x="2" y="3" width="20" height="14" rx="2"/>
+      <path d="M8 21h8M12 17v4"/>
+    </svg>
   )
 }
 

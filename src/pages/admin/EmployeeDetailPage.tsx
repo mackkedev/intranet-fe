@@ -546,7 +546,7 @@ export function EmployeeDetailPage() {
                   : 'Anställd'
 
   const roleClass = data.role === 'SUPERADMIN'
-    ? 'bg-amber-900/40 text-amber-300 border border-amber-500/20'
+    ? 'badge-superadmin'
     : data.role === 'ADMIN'
     ? 'bg-purple-bg text-purple-light border border-purple/20'
     : 'bg-bg-hover text-text-2 border border-subtle'
