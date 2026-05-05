@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { ProtectedLayout, AdminLayout } from '@/components/layout/ProtectedLayout'
+import { ProtectedLayout, AdminLayout, SuperAdminLayout } from '@/components/layout/ProtectedLayout'
 
 // Public
 import { LoginPage } from '@/pages/LoginPage'
@@ -29,8 +29,10 @@ import { PublishPage }          from '@/pages/admin/PublishPage'
 import { CompetencySearchPage }  from '@/pages/admin/CompetencySearchPage'
 import { CandidatePipelinePage } from '@/pages/admin/CandidatePipelinePage'
 import { BoardsPage }            from '@/pages/admin/BoardsPage'
-import { SuperadminSettingsPage }  from '@/pages/admin/SuperadminSettingsPage'
 import { ContentSettingsPage }       from '@/pages/admin/ContentSettingsPage'
+import { TimeReportPage }            from '@/pages/employee/TimeReportPage'
+import { PayrollOverviewPage }       from '@/pages/admin/PayrollOverviewPage'
+import { SettingsPage }              from '@/pages/admin/SettingsPage'
 
 export default function App() {
   return (
@@ -49,6 +51,7 @@ export default function App() {
         <Route path="/profile"       element={<ProfilePage />} />
         <Route path="/profile/edit"  element={<ProfileEditPage />} />
         <Route path="/faq"           element={<FaqPage />} />
+        <Route path="/time-report"   element={<TimeReportPage />} />
 
         {/* Admin only */}
         <Route element={<AdminLayout />}>
@@ -69,7 +72,12 @@ export default function App() {
           <Route path="/admin/events/:id/edit"    element={<EventCreatePage />} />
           <Route path="/admin/pipeline"            element={<CandidatePipelinePage />} />
           <Route path="/admin/content"            element={<ContentSettingsPage />} />
-          <Route path="/admin/settings"           element={<SuperadminSettingsPage />} />
+        </Route>
+
+        {/* SuperAdmin only */}
+        <Route element={<SuperAdminLayout />}>
+          <Route path="/superadmin/payroll" element={<PayrollOverviewPage />} />
+          <Route path="/settings"           element={<SettingsPage />} />
         </Route>
       </Route>
 

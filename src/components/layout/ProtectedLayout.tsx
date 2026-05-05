@@ -36,3 +36,12 @@ export function AdminLayout() {
 
   return <Outlet />
 }
+
+// Guards: must be SUPERADMIN
+export function SuperAdminLayout() {
+  const { isSuperAdmin } = useAuth()
+
+  if (!isSuperAdmin) return <Navigate to="/dashboard" replace />
+
+  return <Outlet />
+}

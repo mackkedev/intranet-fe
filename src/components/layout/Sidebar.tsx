@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
 import { useReadNews } from '@/context/ReadNewsContext'
@@ -178,6 +178,24 @@ function IconSettings() {
   )
 }
 
+function IconClock() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </svg>
+  )
+}
+
+function IconPayroll() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2"/>
+      <line x1="2" y1="10" x2="22" y2="10"/>
+    </svg>
+  )
+}
+
 function IconSignOut() {
   return (
     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -189,12 +207,18 @@ function IconSignOut() {
 // ── Link definitions ───────────────────────────────────────────
 
 const employeeLinks = [
-  { to: '/dashboard', label: 'Startsida',    icon: <IconDashboard /> },
-  { to: '/news',      label: 'Nyheter',      icon: <IconNews />      },
-  { to: '/events',    label: 'Evenemang',    icon: <IconCalendar />  },
-  { to: '/vacation',  label: 'Ledighet',     icon: <IconVacation />  },
-  { to: '/profile',   label: 'Min profil',   icon: <IconProfile />   },
-  { to: '/faq',       label: 'FAQ',          icon: <IconFaq />       },
+  { to: '/dashboard',   label: 'Startsida',    icon: <IconDashboard /> },
+  { to: '/news',        label: 'Nyheter',      icon: <IconNews />      },
+  { to: '/events',      label: 'Evenemang',    icon: <IconCalendar />  },
+  { to: '/vacation',    label: 'Ledighet',     icon: <IconVacation />  },
+  { to: '/time-report', label: 'Tidrapport',   icon: <IconClock />     },
+  { to: '/profile',     label: 'Min profil',   icon: <IconProfile />   },
+  { to: '/faq',         label: 'FAQ',          icon: <IconFaq />       },
+]
+
+const superAdminLinks = [
+  { to: '/superadmin/payroll', label: 'Löneunderlag', icon: <IconPayroll />  },
+  { to: '/settings',           label: 'Inställningar', icon: <IconSettings /> },
 ]
 
 const adminLinks = [
@@ -213,8 +237,7 @@ const adminLinks = [
 // ── Sidebar ────────────────────────────────────────────────────
 
 export function Sidebar() {
-  const { isAdmin, employee } = useAuth()
-  const navigate                            = useNavigate()
+  const { isAdmin, isSuperAdmin, employee } = useAuth()
   const unreadNews                          = useUnreadNewsCount()
 
   const initials = employee?.profile
@@ -255,20 +278,19 @@ export function Sidebar() {
             ))}
           </>
         )}
+
+        {isSuperAdmin && (
+          <>
+            <p className="section-label px-5 pt-5 pb-1">Superadmin</p>
+            {superAdminLinks.map(({ to, label, icon }) => (
+              <SidebarItem key={to} to={to} label={label} icon={icon} />
+            ))}
+          </>
+        )}
       </nav>
 
       {/* User footer */}
       <div className="border-t border-subtle px-3 py-3 space-y-1">
-        {/* Inställningar */}
-        <button
-          onClick={() => navigate(isAdmin ? '/admin/settings' : '/profile')}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm text-text-2
-                     hover:bg-bg-hover hover:text-text-1 transition-colors"
-        >
-          <span className="shrink-0 text-text-3"><IconSettings /></span>
-          Inställningar
-        </button>
-
         {/* User row */}
         <div className="flex items-center gap-2.5 px-2 py-2 rounded hover:bg-bg-hover transition-colors group">
           <div className="w-7 h-7 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[10px] font-semibold text-purple-light shrink-0">

@@ -1,4 +1,4 @@
-import { useState, useRef, KeyboardEvent } from 'react'
+import { useState, useRef, KeyboardEvent, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { format } from 'date-fns'
 import { sv } from 'date-fns/locale'
@@ -10,6 +10,8 @@ import {
   useUploadCV,
   useBenefits,
   useUpsertBenefits,
+  useUpdateEmployeeProfile,
+  useRetryFortnoxCreate,
 } from '@/hooks/useEmployees'
 import { useEndAssignment } from '@/hooks/usePlacements'
 import { useToast } from '@/components/ui/Toast'
@@ -297,6 +299,146 @@ function SkillsSection({ employeeId }: { employeeId: string }) {
   )
 }
 
+// ── Fortnox section ───────────────────────────────────────────
+
+function FortnoxSection({
+  employeeId,
+  fortnoxEmployeeId,
+  fortnoxCreateError,
+  isSuperAdmin,
+}: {
+  employeeId:         string
+  fortnoxEmployeeId:  string | null | undefined
+  fortnoxCreateError: string | null | undefined
+  isSuperAdmin:       boolean
+}) {
+  const [editing, setEditing] = useState(false)
+  const [value,   setValue]   = useState(fortnoxEmployeeId ?? '')
+  const updateProfile = useUpdateEmployeeProfile(employeeId)
+  const retryFortnox  = useRetryFortnoxCreate(employeeId)
+  const { showToast } = useToast()
+
+  useEffect(() => {
+    setValue(fortnoxEmployeeId ?? '')
+  }, [fortnoxEmployeeId])
+
+  function save() {
+    updateProfile.mutate(
+      { fortnoxEmployeeId: value.trim() || null },
+      {
+        onSuccess: () => {
+          setEditing(false)
+          showToast('Fortnox anställd-ID sparat', 'success')
+        },
+      }
+    )
+  }
+
+  function handleRetry() {
+    retryFortnox.mutate(undefined, {
+      onSuccess: () => showToast('Ansluten till Fortnox!', 'success'),
+      onError: (err: unknown) => {
+        const msg = (err as { message?: string })?.message ?? 'Okänt fel'
+        showToast(`Fortnox-fel: ${msg}`, 'error')
+      },
+    })
+  }
+
+  return (
+    <SectionCard title="Fortnox-integration">
+      <div className="space-y-3">
+
+        {/* Status — scenario A/B/C */}
+        {fortnoxCreateError ? (
+          // Scenario B — fel vid skapande
+          <div className="rounded-lg bg-danger-bg border border-danger/30 px-3 py-3 space-y-2">
+            <p className="text-[13px] text-danger flex items-center gap-1.5">
+              <span>⚠</span> Kunde inte skapas i Fortnox automatiskt.
+            </p>
+            <p className="text-[11px] text-text-3">
+              Kontrollera att Fortnox är anslutet och försök igen.
+            </p>
+            <button
+              onClick={handleRetry}
+              disabled={retryFortnox.isPending}
+              className="text-xs bg-purple text-white px-3 py-1.5 rounded-lg hover:bg-purple/90 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+            >
+              {retryFortnox.isPending && (
+                <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/>
+                </svg>
+              )}
+              Försök igen
+            </button>
+          </div>
+        ) : fortnoxEmployeeId ? (
+          // Scenario A — ok
+          <div className="rounded-lg bg-success-bg border border-success/30 px-3 py-2.5 flex items-center gap-2">
+            <span className="text-success text-sm">✓</span>
+            <p className="text-[13px] text-success">
+              Ansluten till Fortnox — EmployeeId: <span className="font-mono font-medium">{fortnoxEmployeeId}</span>
+            </p>
+          </div>
+        ) : (
+          // Scenario C — saknar id, inget fel
+          <div className="rounded-lg bg-warning-bg border border-warning/30 px-3 py-2.5 flex items-center gap-2">
+            <span className="text-warning text-sm">◌</span>
+            <p className="text-[13px] text-warning">Saknar Fortnox EmployeeId — kontakta administratören</p>
+          </div>
+        )}
+
+        {/* Manuell ID-redigering */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex-1 min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-3 mb-1">
+              Fortnox anställd-ID
+            </p>
+            {editing ? (
+              <div className="space-y-1.5">
+                <input
+                  value={value}
+                  onChange={e => setValue(e.target.value)}
+                  placeholder="t.ex. EL001"
+                  className="field-input text-xs py-1.5 w-48"
+                />
+                <p className="text-[11px] text-text-3">
+                  Hittas under Lön → Anställda i Fortnox.
+                </p>
+              </div>
+            ) : (
+              <p className={fortnoxEmployeeId ? 'text-[13px] text-text-1' : 'text-[13px] text-text-3'}>
+                {fortnoxEmployeeId ?? '—'}
+              </p>
+            )}
+          </div>
+
+          {isSuperAdmin && (
+            <div className="shrink-0">
+              {editing ? (
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={save}
+                    disabled={updateProfile.isPending}
+                    className="text-xs bg-purple text-white px-3 py-1.5 rounded-lg hover:bg-purple/90 transition-colors disabled:opacity-50"
+                  >
+                    {updateProfile.isPending ? 'Sparar…' : 'Spara'}
+                  </button>
+                  <GhostBtn onClick={() => { setEditing(false); setValue(fortnoxEmployeeId ?? '') }}>
+                    Avbryt
+                  </GhostBtn>
+                </div>
+              ) : (
+                <GhostBtn onClick={() => setEditing(true)}>Redigera</GhostBtn>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </SectionCard>
+  )
+}
+
 // ── Assignment card ───────────────────────────────────────────
 
 function CurrentAssignmentSection({
@@ -349,7 +491,7 @@ function CurrentAssignmentSection({
 // ── Page ──────────────────────────────────────────────────────
 
 export function EmployeeDetailPage() {
-  useAuth()
+  const { isSuperAdmin, isAdmin } = useAuth()
   const { id }       = useParams<{ id: string }>()
   const navigate     = useNavigate()
   const { state }    = useLocation()
@@ -495,6 +637,12 @@ export function EmployeeDetailPage() {
                   label="Födelsedatum"
                   value={p?.birthDate ? format(new Date(p.birthDate), 'd MMM yyyy', { locale: sv }) : null}
                 />
+                {(isSuperAdmin || isAdmin) && (
+                  <ProfileField
+                    label="Anställningsform"
+                    value={data.salaryForm === 'MAN' ? 'Månadsanställd' : data.salaryForm === 'TIM' ? 'Timanställd' : null}
+                  />
+                )}
               </div>
             </SectionCard>
 
@@ -606,6 +754,16 @@ export function EmployeeDetailPage() {
                 </div>
               )}
             </SectionCard>
+
+            {/* Fortnox — SUPERADMIN only */}
+            {isSuperAdmin && (
+              <FortnoxSection
+                employeeId={data.id}
+                fortnoxEmployeeId={data.fortnoxEmployeeId}
+                fortnoxCreateError={data.fortnoxCreateError}
+                isSuperAdmin={isSuperAdmin}
+              />
+            )}
 
             {/* Skills */}
             <SkillsSection employeeId={data.id} />
@@ -730,7 +888,7 @@ export function EmployeeDetailPage() {
         const dto: AssignmentDto = {
           id: a.id, employeeId: a.employeeId, fullName: name, initials,
           jobTitle: p?.jobTitle ?? null, avatarUrl: p?.avatarUrl ?? null,
-          clientId: a.clientId, companyName: a.companyName, projectName: a.projectName,
+          clientId: a.clientId, companyName: a.companyName, projectName: a.projectName, hourlyRate: null,
           startDate: a.startDate, endDate: a.endDate, status: 'ACTIVE',
         }
         return <EndAssignmentConfirmModal assignment={dto} onClose={() => setEndAssignment(false)} />
