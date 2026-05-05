@@ -49,20 +49,20 @@
 [data-theme="light"] {
   --color-bg:            #F8F7F5;
   --color-bg-card:       #FFFFFF;
-  --color-bg-hover:      #DDD8F5;
+  --color-bg-hover:      #E5E3EF;
   --color-bg-input:      #EBE8F5;
-  --color-sidebar:       #EDE9FC;
+  --color-sidebar:       #F0EDF8;
   --color-text-1:        #1C1A24;
   --color-text-2:        #4A4560;
   --color-text-3:        #7E7897;
   --color-border-subtle: rgba(0,0,0,0.08);
   --color-border-mild:   rgba(0,0,0,0.14);
-  --color-border-purple: rgba(124,58,237,0.25);
+  --color-border-purple: rgba(91,33,182,0.25);
   --color-success-bg:    #D1FAE5;
   --color-warning-bg:    #FEF3C7;
   --color-danger-bg:     #FEE2E2;
   --color-prospect-bg:   #EDE9FC;
-  --color-purple-bg:     #EDE9FC;
+  --color-purple-bg:     #E8E4F5;
 }
 
 @tailwind base;
@@ -303,6 +303,21 @@
     opacity: 0.22;
     filter: blur(52px);
     animation: orb-drift-c 26s ease-in-out infinite reverse;
+  }
+
+  /* ── Light-mode overrides ── */
+  [data-theme="light"] .btn-primary {
+    background-color: #5b21b6;
+    border-color:     #5b21b6;
+  }
+  [data-theme="light"] .btn-primary:hover:not(:disabled) {
+    background-color: #4c1d95;
+    border-color:     #4c1d95;
+  }
+  [data-theme="light"] .pill-active {
+    background-color: #E8E4F5;
+    border-color:     rgba(91,33,182,0.4);
+    color:            #5b21b6;
   }
 }
 

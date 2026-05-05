@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useReadNews } from '@/context/ReadNewsContext'
 import { useNewsFeed } from '@/hooks/useNews'
 import { auth } from '@/lib/firebase'
+import { Avatar } from '@/components/ui/Avatar'
 import clsx from 'clsx'
 
 function useUnreadNewsCount() {
@@ -253,7 +254,7 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-5 py-5 border-b border-subtle">
         <div className="flex items-baseline">
-          <span className="text-white font-bold text-lg tracking-tight leading-none">intra</span><span className="text-purple-light font-bold text-lg tracking-tight leading-none">NETLER</span>
+          <span className="text-text-1 font-bold text-lg tracking-tight leading-none">intra</span><span className="text-purple font-bold text-lg tracking-tight leading-none">NETLER</span>
         </div>
       </div>
 
@@ -293,9 +294,7 @@ export function Sidebar() {
       <div className="border-t border-subtle px-3 py-3 space-y-1">
         {/* User row */}
         <div className="flex items-center gap-2.5 px-2 py-2 rounded hover:bg-bg-hover transition-colors group">
-          <div className="w-7 h-7 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[10px] font-semibold text-purple-light shrink-0">
-            {initials}
-          </div>
+          <Avatar name={displayName} avatarUrl={employee?.profile?.avatarUrl ?? null} size="sm" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-text-1 truncate">{displayName}</p>
           </div>
