@@ -16,22 +16,13 @@ function fmt(h: number | null) {
 const STATUS_CONFIG: Record<string, { dot: string; text: string; label: string }> = {
   sent:     { dot: 'bg-purple-light', text: 'text-purple-light', label: 'Skickad till Fortnox' },
   LOCKED:   { dot: 'bg-success',      text: 'text-success',      label: 'Klarmarkerad'         },
-  AUTO:     { dot: 'bg-success',      text: 'text-success',      label: 'Auto-klarmarkerad'    },
   DRAFT:    { dot: 'bg-warning',      text: 'text-warning',      label: 'Påbörjad'             },
   MISSING:  { dot: 'bg-text-3',       text: 'text-text-3',       label: 'Ej påbörjad'          },
 }
 
-function isAutoLocked(emp: PayrollSummaryDto): boolean {
-  return (
-    emp.status === 'LOCKED' &&
-    !emp.sentToFortnoxAt &&
-    (emp.totalAbsenceHours ?? 0) === 0
-  )
-}
-
 function StatusIndicator({ emp }: { emp: PayrollSummaryDto }) {
   const sent = !!emp.sentToFortnoxAt
-  const key  = sent ? 'sent' : isAutoLocked(emp) ? 'AUTO' : emp.status
+  const key  = sent ? 'sent' : emp.status
   const cfg  = STATUS_CONFIG[key] ?? STATUS_CONFIG['MISSING']
   return (
     <span className="flex items-center gap-1.5">
@@ -72,7 +63,7 @@ export function PayrollOverviewPage() {
 
   const unsent = useMemo(
     () => summary?.employees.filter(e =>
-      e.status === 'LOCKED' && !e.sentToFortnoxAt && !isAutoLocked(e)
+      e.status === 'LOCKED' && !e.sentToFortnoxAt
     ) ?? [],
     [summary]
   )
@@ -183,8 +174,7 @@ export function PayrollOverviewPage() {
               {summary.employees.map(emp => {
                 const sent     = !!emp.sentToFortnoxAt
                 const locked   = emp.status === 'LOCKED'
-                const auto     = isAutoLocked(emp)
-                const canSend  = locked && !sent && !auto
+                const canSend  = locked && !sent
 
                 return (
                   <tr key={emp.employeeId} className="hover:bg-bg-hover transition-colors">
@@ -227,8 +217,6 @@ export function PayrollOverviewPage() {
                         </Button>
                       ) : sent ? (
                         <span className="text-xs text-success font-medium">✓ Skickad</span>
-                      ) : auto ? (
-                        <span className="text-xs text-text-3" title="Inga avvikelser — Fortnox uppdateras inte">—</span>
                       ) : (
                         <span className="text-xs text-text-3">—</span>
                       )}
