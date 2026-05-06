@@ -6,6 +6,7 @@ import { useEmployees } from '@/hooks/useEmployees'
 import { useToast } from '@/components/ui/Toast'
 import { Avatar } from '@/components/ui/Avatar'
 import { Card, Spinner, EmptyState, Button } from '@/components/ui'
+import { DatePicker } from '@/components/ui/DatePicker'
 import { EditClientModal } from '@/components/crm/EditClientModal'
 import { SWEDISH_MONTHS } from '@/lib/dateUtils'
 import type { ClientDto, AssignmentDto } from '@/types'
@@ -105,6 +106,7 @@ export function CrmDetailPage() {
   const [empId,            setEmpId]            = useState('')
   const [projectName,      setProjectName]      = useState('')
   const [startDate,        setStartDate]        = useState('')
+  const [hourlyRate,       setHourlyRate]       = useState('')
   const [formError,        setFormError]        = useState<string | null>(null)
 
   const { data: client,     isLoading: clientLoading, error } = useClient(id ?? '')
@@ -128,18 +130,19 @@ export function CrmDetailPage() {
     .reduce((sum, a) => sum + (a.hourlyRate ?? 0) * 8 * 21, 0)
 
   function openAdd() {
-    setEmpId(''); setProjectName(''); setStartDate(''); setFormError(null)
+    setEmpId(''); setProjectName(''); setStartDate(''); setHourlyRate(''); setFormError(null)
     setAddingConsultant(true)
   }
 
   function submitAdd() {
-    if (!empId || !projectName.trim() || !startDate) {
-      setFormError('Fyll i alla fält.')
+    const rate = Number(hourlyRate)
+    if (!empId || !projectName.trim() || !startDate || !hourlyRate || rate <= 0) {
+      setFormError('Fyll i alla fält. Timpris måste vara större än 0.')
       return
     }
     setFormError(null)
     createAssignment.mutate(
-      { employeeId: empId, clientId: id, projectName: projectName.trim(), startDate },
+      { employeeId: empId, clientId: id, projectName: projectName.trim(), startDate, hourlyRate: rate },
       {
         onSuccess: () => { showToast('Konsult tillagd', 'success'); setAddingConsultant(false) },
         onError:   () => setFormError('Det gick inte att lägga till konsulten. Försök igen.'),
@@ -248,10 +251,20 @@ export function CrmDetailPage() {
                   </div>
                   <div>
                     <label className="field-label">Startdatum</label>
-                    <input
-                      type="date"
+                    <DatePicker
                       value={startDate}
-                      onChange={e => setStartDate(e.target.value)}
+                      onChange={v => setStartDate(v)}
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">Timpris (kr/h)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="50"
+                      value={hourlyRate}
+                      onChange={e => setHourlyRate(e.target.value)}
+                      placeholder="t.ex. 1200"
                       className="field-input"
                     />
                   </div>

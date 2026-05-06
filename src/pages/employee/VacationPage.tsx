@@ -74,7 +74,7 @@ function VacationRing({ remaining }: { remaining: number }) {
       <text
         x="100" y="88"
         textAnchor="middle"
-        fill="#f0ecf8"
+        fill="var(--color-text-1)"
         fontSize="42"
         fontWeight="700"
         fontFamily="DM Sans, sans-serif"
@@ -86,7 +86,7 @@ function VacationRing({ remaining }: { remaining: number }) {
       <text
         x="100" y="110"
         textAnchor="middle"
-        fill="#6b617e"
+        fill="var(--color-text-3)"
         fontSize="12"
         fontFamily="DM Sans, sans-serif"
       >
@@ -95,7 +95,7 @@ function VacationRing({ remaining }: { remaining: number }) {
       <text
         x="100" y="126"
         textAnchor="middle"
-        fill="#6b617e"
+        fill="var(--color-text-3)"
         fontSize="11"
         fontFamily="DM Sans, sans-serif"
       >

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui'
 import { AnimatedList, AnimatedListItem } from '@/components/ui/AnimatedList'
 import { AssignConsultantModal } from '@/components/placements/AssignConsultantModal'
 import { EndAssignmentConfirmModal } from '@/components/placements/EndAssignmentConfirmModal'
+import { PlacementTimeline } from '@/components/placements/PlacementTimeline'
 import { SWEDISH_MONTHS } from '@/lib/dateUtils'
 import { format } from 'date-fns'
 import type { AssignmentDto, UnplacedDto } from '@/types'
@@ -104,6 +105,7 @@ function RowMenu({ onEnd }: { onEnd: () => void }) {
 // ── Sub-components ─────────────────────────────────────────────
 
 type Filter = 'all' | 'active' | 'unplaced' | 'ending'
+type View   = 'placements' | 'timeline'
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all',      label: 'Alla'            },
@@ -142,6 +144,7 @@ function StatCard({ label, value, accent = 'text-text-1', sub }: {
 // ── Page ───────────────────────────────────────────────────────
 
 export function PlacementsPage() {
+  const [view,         setView]         = useState<View>('placements')
   const [filter,       setFilter]       = useState<Filter>('all')
   const [assignTarget, setAssignTarget] = useState<UnplacedDto | null>(null)
   const [endTarget,    setEndTarget]    = useState<AssignmentDto | null>(null)
@@ -156,6 +159,11 @@ export function PlacementsPage() {
       { onSuccess: () => showToast(`${a.fullName} är nu oplacerad`, 'success') }
     )
   }
+
+  const allAssignments = useMemo(
+    () => data?.clientGroups.flatMap(g => g.assignments) ?? [],
+    [data],
+  )
 
   // Monthly revenue estimate: hourlyRate × 8h × 21 working days
   const monthlyRevenue = useMemo(() => {
@@ -188,27 +196,44 @@ export function PlacementsPage() {
 
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <h1 className="text-xl font-semibold text-text-1">Konsultplaceringar</h1>
-          <div className="flex gap-1">
-            {FILTERS.map(({ key, label }) => (
+          <div className="flex items-end gap-6">
+            {(['placements', 'timeline'] as View[]).map(v => (
               <button
-                key={key}
-                onClick={() => setFilter(key)}
+                key={v}
+                onClick={() => setView(v)}
                 className={[
-                  'px-3 py-1.5 rounded-full text-xs font-medium transition-colors',
-                  filter === key
-                    ? 'bg-purple-bg text-purple-light'
-                    : 'bg-bg-hover text-text-2 hover:text-text-1',
+                  'pb-1 text-xl font-semibold transition-colors border-b-2',
+                  view === v
+                    ? 'text-text-1 border-purple'
+                    : 'text-text-3 border-transparent hover:text-text-2',
                 ].join(' ')}
               >
-                {label}
+                {v === 'placements' ? 'Konsultplaceringar' : 'Tidslinje'}
               </button>
             ))}
           </div>
+          {view === 'placements' && (
+            <div className="flex gap-1">
+              {FILTERS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  onClick={() => setFilter(key)}
+                  className={[
+                    'px-3 py-1.5 rounded-full text-xs font-medium transition-colors',
+                    filter === key
+                      ? 'bg-purple-bg text-purple-light'
+                      : 'bg-bg-hover text-text-2 hover:text-text-1',
+                  ].join(' ')}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        {view === 'placements' && <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           {isLoading ? (
             Array.from({ length: 5 }).map((_, i) => (
               <div key={i} className="card animate-pulse space-y-2">
@@ -232,10 +257,15 @@ export function PlacementsPage() {
               )}
             </>
           ) : null}
-        </div>
+        </div>}
+
+        {/* Timeline view */}
+        {view === 'timeline' && (
+          <PlacementTimeline placements={allAssignments} />
+        )}
 
         {/* Loading skeleton */}
-        {isLoading && (
+        {view === 'placements' && isLoading && (
           <div className="space-y-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="rounded-lg border border-subtle overflow-hidden animate-pulse">
@@ -255,7 +285,7 @@ export function PlacementsPage() {
         )}
 
         {/* Client groups */}
-        {visibleGroups.length > 0 && (
+        {view === 'placements' && visibleGroups.length > 0 && (
           <AnimatedList className="space-y-4">
             {visibleGroups.map(group => {
               const groupRevenue = group.assignments
@@ -364,7 +394,7 @@ export function PlacementsPage() {
         )}
 
         {/* Unplaced */}
-        {showUnplaced && data && data.unplaced.length > 0 && (
+        {view === 'placements' && showUnplaced && data && data.unplaced.length > 0 && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold text-warning">Tillgängliga konsulter</h2>
@@ -417,13 +447,13 @@ export function PlacementsPage() {
         )}
 
         {/* Empty states */}
-        {isLoaded && visibleGroups.length === 0 && filter === 'active' && (
+        {view === 'placements' && isLoaded && visibleGroups.length === 0 && filter === 'active' && (
           <EmptyState title="Inga aktiva uppdrag" description="Alla konsulter är för närvarande oplacerade." />
         )}
-        {isLoaded && visibleGroups.length === 0 && filter === 'ending' && (
+        {view === 'placements' && isLoaded && visibleGroups.length === 0 && filter === 'ending' && (
           <EmptyState title="Inga uppdrag avslutas snart" description="Inga aktiva uppdrag avslutas inom 30 dagar." />
         )}
-        {isLoaded && visibleGroups.length === 0 && (filter === 'all' || filter === 'unplaced') && !data?.clientGroups?.length && !data?.unplaced?.length && (
+        {view === 'placements' && isLoaded && visibleGroups.length === 0 && (filter === 'all' || filter === 'unplaced') && !data?.clientGroups?.length && !data?.unplaced?.length && (
           <EmptyState title="Inga aktiva placeringar" description="Tilldela konsulter till kunder för att se dem här." />
         )}
       </div>

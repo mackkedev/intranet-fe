@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useReadNews } from '@/context/ReadNewsContext'
 import { useNewsFeed } from '@/hooks/useNews'
 import { auth } from '@/lib/firebase'
+import { Avatar } from '@/components/ui/Avatar'
 import clsx from 'clsx'
 
 function useUnreadNewsCount() {
@@ -155,20 +156,6 @@ function IconFaq() {
 
 // function IconPipeline() — reserved for Kandidatpipeline if re-enabled
 
-function IconContent() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="8" y1="6" x2="21" y2="6"/>
-      <line x1="8" y1="12" x2="21" y2="12"/>
-      <line x1="8" y1="18" x2="21" y2="18"/>
-      <line x1="3" y1="6" x2="3.01" y2="6"/>
-      <line x1="3" y1="12" x2="3.01" y2="12"/>
-      <line x1="3" y1="18" x2="3.01" y2="18"/>
-    </svg>
-  )
-}
-
-
 function IconSettings() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -230,7 +217,6 @@ const adminLinks = [
   { to: '/admin/crm',              label: 'CRM',               icon: <IconCRM />           },
   { to: '/admin/boards',           label: 'Boards',            icon: <IconBoards />        },
   { to: '/admin/publish',          label: 'Publicera',         icon: <IconPostNews />      },
-  { to: '/admin/content',          label: 'Innehåll',          icon: <IconContent />       },
   // { to: '/admin/pipeline',         label: 'Kandidatpipeline',  icon: <IconPipeline />      },
 ]
 
@@ -239,10 +225,6 @@ const adminLinks = [
 export function Sidebar() {
   const { isAdmin, isSuperAdmin, employee } = useAuth()
   const unreadNews                          = useUnreadNewsCount()
-
-  const initials = employee?.profile
-    ? `${employee.profile.firstName[0]}${employee.profile.lastName[0]}`.toUpperCase()
-    : employee?.email[0].toUpperCase() ?? '?'
 
   const displayName = employee?.profile
     ? `${employee.profile.firstName} ${employee.profile.lastName}`
@@ -253,7 +235,7 @@ export function Sidebar() {
       {/* Logo */}
       <div className="px-5 py-5 border-b border-subtle">
         <div className="flex items-baseline">
-          <span className="text-white font-bold text-lg tracking-tight leading-none">intra</span><span className="text-purple-light font-bold text-lg tracking-tight leading-none">NETLER</span>
+          <span className="text-text-1 font-bold text-lg tracking-tight leading-none">intra</span><span className="text-purple font-bold text-lg tracking-tight leading-none">NETLER</span>
         </div>
       </div>
 
@@ -293,9 +275,7 @@ export function Sidebar() {
       <div className="border-t border-subtle px-3 py-3 space-y-1">
         {/* User row */}
         <div className="flex items-center gap-2.5 px-2 py-2 rounded hover:bg-bg-hover transition-colors group">
-          <div className="w-7 h-7 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[10px] font-semibold text-purple-light shrink-0">
-            {initials}
-          </div>
+          <Avatar name={displayName} avatarUrl={employee?.profile?.avatarUrl ?? null} size="sm" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-text-1 truncate">{displayName}</p>
           </div>

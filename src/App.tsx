@@ -29,7 +29,6 @@ import { PublishPage }          from '@/pages/admin/PublishPage'
 import { CompetencySearchPage }  from '@/pages/admin/CompetencySearchPage'
 import { CandidatePipelinePage } from '@/pages/admin/CandidatePipelinePage'
 import { BoardsPage }            from '@/pages/admin/BoardsPage'
-import { ContentSettingsPage }       from '@/pages/admin/ContentSettingsPage'
 import { TimeReportPage }            from '@/pages/employee/TimeReportPage'
 import { PayrollOverviewPage }       from '@/pages/admin/PayrollOverviewPage'
 import { SettingsPage }              from '@/pages/admin/SettingsPage'
@@ -71,7 +70,6 @@ export default function App() {
           <Route path="/admin/events/new"         element={<EventCreatePage />} />
           <Route path="/admin/events/:id/edit"    element={<EventCreatePage />} />
           <Route path="/admin/pipeline"            element={<CandidatePipelinePage />} />
-          <Route path="/admin/content"            element={<ContentSettingsPage />} />
         </Route>
 
         {/* SuperAdmin only */}

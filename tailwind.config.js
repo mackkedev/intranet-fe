@@ -4,40 +4,40 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Core backgrounds
-        bg:         '#1a1525',
-        'bg-card':  '#221c30',
-        'bg-hover': '#2a2240',
-        'bg-input': '#150f20',
-        sidebar:    '#201a2e',
+        // Theme-varying — resolved via CSS variables at runtime
+        bg:            'var(--color-bg)',
+        'bg-card':     'var(--color-bg-card)',
+        'bg-hover':    'var(--color-bg-hover)',
+        'bg-input':    'var(--color-bg-input)',
+        sidebar:       'var(--color-sidebar)',
+        'text-1':      'var(--color-text-1)',
+        'text-2':      'var(--color-text-2)',
+        'text-3':      'var(--color-text-3)',
 
-        // Purple palette
+        // Semantic backgrounds — vary between themes
+        'success-bg':  'var(--color-success-bg)',
+        'warning-bg':  'var(--color-warning-bg)',
+        'danger-bg':   'var(--color-danger-bg)',
+        'prospect-bg': 'var(--color-prospect-bg)',
+
+        // Purple — same in both themes, hardcoded so opacity modifiers work
         purple: {
           DEFAULT: '#7c3aed',
           light:   '#9d5ff5',
           dark:    '#4c1d95',
-          bg:      '#2e1e4a',
+          bg:      'var(--color-purple-bg)',  // varies: dark #2e1e4a / light #EDE9FC
           border:  'rgba(124,58,237,0.3)',
         },
 
-        // Text
-        'text-1': '#f0ecf8',
-        'text-2': '#a89ec0',
-        'text-3': '#6b617e',
-
-        // Semantic
-        success:        '#10b981',
-        'success-bg':   '#0d2e22',
-        warning:        '#f59e0b',
-        'warning-bg':   '#2d1f06',
-        danger:         '#f87171',
-        'danger-bg':    '#2d1010',
-        prospect:       '#9d5ff5',
-        'prospect-bg':  '#2e1e4a',
+        // Semantic accents — same in both themes, hardcoded
+        success:  '#10b981',
+        warning:  '#f59e0b',
+        danger:   '#f87171',
+        prospect: '#9d5ff5',
       },
       borderColor: {
-        subtle: 'rgba(255,255,255,0.07)',
-        mild:   'rgba(255,255,255,0.12)',
+        subtle: 'var(--color-border-subtle)',
+        mild:   'var(--color-border-mild)',
         purple: 'rgba(124,58,237,0.3)',
       },
       borderRadius: {

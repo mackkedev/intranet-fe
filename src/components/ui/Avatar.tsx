@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getIdToken } from '@/lib/firebase'
+import { useTheme } from '@/context/ThemeContext'
 
 function useAvatarSrc(avatarUrl: string | null): string | null {
   const [src, setSrc] = useState<string | null>(null)
@@ -49,12 +50,20 @@ function useAvatarSrc(avatarUrl: string | null): string | null {
   return src
 }
 
-const PALETTES: { bg: string; text: string }[] = [
+const DARK_PALETTES: { bg: string; text: string }[] = [
   { bg: '#2e1e4a', text: '#9d5ff5' },
   { bg: '#0d2e22', text: '#10b981' },
   { bg: '#2d1f06', text: '#f59e0b' },
   { bg: '#2d1010', text: '#f87171' },
   { bg: '#1a1f35', text: '#6b8cff' },
+]
+
+const LIGHT_PALETTES: { bg: string; text: string }[] = [
+  { bg: '#ddd5f9', text: '#4c1d95' },
+  { bg: '#a7f3d0', text: '#065f46' },
+  { bg: '#fde68a', text: '#78350f' },
+  { bg: '#fecaca', text: '#7f1d1d' },
+  { bg: '#bfdbfe', text: '#1e3a8a' },
 ]
 
 function getInitials(name: string): string {
@@ -63,9 +72,10 @@ function getInitials(name: string): string {
   return ((parts[0][0] ?? '') + (parts[parts.length - 1][0] ?? '')).toUpperCase()
 }
 
-function getPalette(name: string) {
+function getPalette(name: string, dark: boolean) {
   const code = name.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
-  return PALETTES[code % PALETTES.length]
+  const list = dark ? DARK_PALETTES : LIGHT_PALETTES
+  return list[code % list.length]
 }
 
 const SIZES = {
@@ -83,7 +93,8 @@ interface AvatarProps {
 
 export function Avatar({ name, avatarUrl, size }: AvatarProps) {
   const { outer, text } = SIZES[size]
-  const palette          = getPalette(name)
+  const { resolvedTheme } = useTheme()
+  const palette          = getPalette(name, resolvedTheme === 'dark')
   const src              = useAvatarSrc(avatarUrl)
 
   if (src) {

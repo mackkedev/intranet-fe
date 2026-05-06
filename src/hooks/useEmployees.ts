@@ -1,11 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
-import type { Employee, BankInfo, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest } from '@/types'
+import type { Employee, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest } from '@/types'
 
 // ── Extended detail response ──────────────────────────────────
 
 export interface EmployeeDetail extends Employee {
-  bankInfo:          BankInfo | null
   education:         Education[]
   assignments:       Assignment[]
   currentAssignment: Assignment | null
@@ -53,15 +52,6 @@ export function useUpdateMyProfile() {
   })
 }
 
-export function useUpdateMyBank() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: BankInfo) =>
-      api.put<ApiResponse<Employee>>('/api/employees/me/bank', data)
-         .then(r => r.data.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['employees', 'me'] }),
-  })
-}
 
 export function useAddEducation() {
   const qc = useQueryClient()

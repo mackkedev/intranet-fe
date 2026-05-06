@@ -19,7 +19,6 @@ import { useSkills, useEmployeeSkills, useSetEmployeeSkills } from '@/hooks/useS
 import { AvatarUpload } from '@/components/employees/AvatarUpload'
 import { Spinner, Button } from '@/components/ui'
 import { EditProfileModal } from '@/components/employees/EditProfileModal'
-import { EditBankModal } from '@/components/employees/EditBankModal'
 import { EndAssignmentConfirmModal } from '@/components/placements/EndAssignmentConfirmModal'
 import { AssignConsultantModal } from '@/components/placements/AssignConsultantModal'
 import { OnboardingChecklist } from '@/components/employees/OnboardingChecklist'
@@ -109,10 +108,6 @@ function benefitIcon(name: string): string {
   return '✦'
 }
 
-function maskAccount(s: string): string {
-  if (s.length <= 4) return s
-  return '•'.repeat(s.length - 4) + s.slice(-4)
-}
 
 // ── Document row ──────────────────────────────────────────────
 
@@ -499,10 +494,8 @@ export function EmployeeDetailPage() {
   const backPath:  string = state?.backPath  ?? '/admin/employees'
 
   const [editProfile,   setEditProfile]   = useState(false)
-  const [editBank,      setEditBank]      = useState(false)
   const [endAssignment, setEndAssignment] = useState(false)
   const [assignOpen,    setAssignOpen]    = useState(false)
-  const [bankRevealed,  setBankRevealed]  = useState(false)
 
   const { showToast } = useToast()
   const endMutation   = useEndAssignment()
@@ -546,7 +539,7 @@ export function EmployeeDetailPage() {
                   : 'Anställd'
 
   const roleClass = data.role === 'SUPERADMIN'
-    ? 'bg-amber-900/40 text-amber-300 border border-amber-500/20'
+    ? 'badge-superadmin'
     : data.role === 'ADMIN'
     ? 'bg-purple-bg text-purple-light border border-purple/20'
     : 'bg-bg-hover text-text-2 border border-subtle'
@@ -646,52 +639,6 @@ export function EmployeeDetailPage() {
               </div>
             </SectionCard>
 
-            {/* Bank info */}
-            <SectionCard
-              title={
-                <>
-                  <svg className="w-3.5 h-3.5 text-text-3 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                  </svg>
-                  Bankuppgifter
-                </>
-              }
-              action={bankRevealed && data.bankInfo
-                ? <GhostBtn onClick={() => setEditBank(true)}>Redigera</GhostBtn>
-                : undefined
-              }
-            >
-              {!bankRevealed ? (
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-bg-hover flex items-center justify-center shrink-0">
-                    <svg className="w-4 h-4 text-text-3" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[13px] font-medium text-text-1">Kräver verifiering</p>
-                    <p className="text-[11px] text-text-3 mt-0.5">Visas efter identitetsverifiering</p>
-                  </div>
-                  <button
-                    onClick={() => setBankRevealed(true)}
-                    className="text-xs border border-subtle px-2.5 py-1 rounded-lg hover:bg-bg-hover text-text-2 transition-colors shrink-0"
-                  >
-                    Visa
-                  </button>
-                </div>
-              ) : data.bankInfo ? (
-                <div className="grid grid-cols-3 gap-6">
-                  <ProfileField label="Bank"           value={data.bankInfo.bankName} />
-                  <ProfileField label="Clearingnummer" value={data.bankInfo.clearingNumber} />
-                  <ProfileField label="Kontonummer"    value={maskAccount(data.bankInfo.accountNumber)} />
-                </div>
-              ) : (
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-[13px] text-text-3">Inga bankuppgifter tillagda</p>
-                  <GhostBtn onClick={() => { setBankRevealed(true); setEditBank(true) }}>Lägg till</GhostBtn>
-                </div>
-              )}
-            </SectionCard>
 
             {/* Education — read-only for admin */}
             <SectionCard title="Utbildning">
@@ -769,7 +716,7 @@ export function EmployeeDetailPage() {
             <SkillsSection employeeId={data.id} />
 
             {/* Hardware */}
-            <HardwareSection employeeId={data.id} />
+            <HardwareSection employeeId={data.id} canEdit={true} />
 
             {/* Benefits */}
             <SectionCard
@@ -870,7 +817,6 @@ export function EmployeeDetailPage() {
         <EditProfileModal employee={data} isAdmin={true} onClose={() => setEditProfile(false)} />
       )}
 
-      {editBank && <EditBankModal onClose={() => setEditBank(false)} employeeId={data.id} />}
 
       {assignOpen && (() => {
         const initials = (p ? `${p.firstName[0]}${p.lastName[0]}` : name.slice(0, 2)).toUpperCase()
