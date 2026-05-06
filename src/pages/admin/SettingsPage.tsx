@@ -8,9 +8,11 @@ import { Button, Spinner, Modal } from '@/components/ui'
 import { useToast } from '@/components/ui/Toast'
 import { useFortnoxStatus, useFortnoxAuthUrl } from '@/hooks/useFortnox'
 import { useEmployees, useUpdateEmployeeRole, useSetEmployeeActive } from '@/hooks/useEmployees'
+import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '@/hooks/useCategories'
+import { OnboardingTemplatePage } from '@/pages/admin/OnboardingTemplatePage'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
-import type { ThemePreference } from '@/types'
+import type { ThemePreference, Category } from '@/types'
 import { Avatar } from '@/components/ui/Avatar'
 import { DeactivateEmployeeModal } from '@/components/employees/DeactivateEmployeeModal'
 import { formatSwedishDate } from '@/lib/dateUtils'
@@ -174,13 +176,228 @@ function EmployeeRow({ emp, currentUserId, isSuperAdmin }: {
   )
 }
 
+// ── Category components ─────────────────────────────────────────
+
+function CategoryRow({ cat }: { cat: Category }) {
+  const [editing,   setEditing]   = useState(false)
+  const [editValue, setEditValue] = useState(cat.name)
+  const [deleting,  setDeleting]  = useState(false)
+  const { showToast } = useToast()
+  const updateMut = useUpdateCategory(cat.id, cat.type)
+
+  function handleSave() {
+    const trimmed = editValue.trim()
+    if (!trimmed) return
+    updateMut.mutate(trimmed, {
+      onSuccess: () => { showToast('Kategori uppdaterad', 'success'); setEditing(false) },
+      onError:   () => showToast('Något gick fel', 'error'),
+    })
+  }
+
+  return (
+    <>
+      <div className="flex items-center px-4 py-2.5 border-b border-subtle last:border-0 hover:bg-bg-hover/50 transition-colors">
+        {editing ? (
+          <>
+            <input
+              value={editValue}
+              onChange={e => setEditValue(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter')  handleSave()
+                if (e.key === 'Escape') { setEditing(false); setEditValue(cat.name) }
+              }}
+              className="flex-1 text-sm bg-bg-input border border-subtle rounded px-2 py-1 text-text-1 focus:outline-none focus:border-purple/50"
+              autoFocus
+            />
+            <button
+              onClick={handleSave}
+              disabled={updateMut.isPending}
+              className="ml-2 p-1.5 text-success hover:bg-success-bg rounded transition-colors"
+              title="Spara"
+            >
+              <IconCheckSmall />
+            </button>
+            <button
+              onClick={() => { setEditing(false); setEditValue(cat.name) }}
+              className="p-1.5 text-text-3 hover:bg-bg-hover rounded transition-colors"
+              title="Avbryt"
+            >
+              <IconXSmall />
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="flex-1 text-text-1" style={{ fontSize: 13 }}>{cat.name}</span>
+            <button
+              onClick={() => { setEditValue(cat.name); setEditing(true) }}
+              className="p-1.5 text-text-3 hover:text-text-1 hover:bg-bg-hover rounded transition-colors"
+              title="Redigera"
+            >
+              <IconPencilSmall />
+            </button>
+            <button
+              onClick={() => setDeleting(true)}
+              className="p-1.5 text-text-3 hover:text-danger hover:bg-danger-bg rounded transition-colors"
+              title="Ta bort"
+            >
+              <IconTrashSmall />
+            </button>
+          </>
+        )}
+      </div>
+      {deleting && <CategoryDeleteDialog cat={cat} onClose={() => setDeleting(false)} />}
+    </>
+  )
+}
+
+function CategoryDeleteDialog({ cat, onClose }: { cat: Category; onClose: () => void }) {
+  const { showToast } = useToast()
+  const deleteMut     = useDeleteCategory(cat.type)
+  return (
+    <Modal
+      title="Ta bort kategori?"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={deleteMut.isPending}>Avbryt</Button>
+          <Button
+            variant="danger"
+            loading={deleteMut.isPending}
+            onClick={() =>
+              deleteMut.mutate(cat.id, {
+                onSuccess: () => { showToast('Kategori borttagen', 'success'); onClose() },
+                onError:   () => showToast('Något gick fel', 'error'),
+              })
+            }
+          >
+            Ta bort
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-text-2">
+        Är du säker? Kategorin <span className="font-medium text-text-1">{cat.name}</span> tas bort
+        från alla nyheter och event.
+      </p>
+    </Modal>
+  )
+}
+
+type CatTab = 'NEWS' | 'FAQ' | 'onboarding'
+
+const CAT_TABS: { key: CatTab; label: string }[] = [
+  { key: 'NEWS',        label: 'Nyheter'        },
+  { key: 'FAQ',         label: 'FAQ'            },
+  { key: 'onboarding',  label: 'Onboarding-mall' },
+]
+
+function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
+  const [showAdd,  setShowAdd]  = useState(false)
+  const [newName,  setNewName]  = useState('')
+  const { showToast } = useToast()
+
+  const { data: categories, isLoading } = useCategories(type)
+  const createMut = useCreateCategory()
+
+  function handleAdd() {
+    const trimmed = newName.trim()
+    if (!trimmed) return
+    createMut.mutate({ name: trimmed, type }, {
+      onSuccess: () => { showToast('Kategori skapad', 'success'); setNewName(''); setShowAdd(false) },
+      onError:   () => showToast('Något gick fel', 'error'),
+    })
+  }
+
+  return (
+    <div className="card p-0 overflow-hidden">
+      {isLoading ? (
+        <div className="flex justify-center py-8"><Spinner /></div>
+      ) : (
+        <>
+          {!categories?.length && !showAdd && (
+            <p className="text-sm text-text-3 text-center py-6 border-b border-subtle">
+              Inga kategorier ännu — lägg till den första
+            </p>
+          )}
+          {categories?.map(cat => <CategoryRow key={cat.id} cat={cat} />)}
+        </>
+      )}
+
+      {showAdd ? (
+        <div className="flex items-center gap-2 px-4 py-2.5 border-t border-subtle">
+          <input
+            value={newName}
+            onChange={e => setNewName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter')  handleAdd()
+              if (e.key === 'Escape') { setShowAdd(false); setNewName('') }
+            }}
+            placeholder="Kategorinamn..."
+            className="flex-1 text-sm bg-bg-input border border-subtle rounded px-2 py-1 text-text-1 focus:outline-none focus:border-purple/50"
+            autoFocus
+          />
+          <button onClick={handleAdd} disabled={createMut.isPending} className="p-1.5 text-success hover:bg-success-bg rounded transition-colors" title="Spara">
+            <IconCheckSmall />
+          </button>
+          <button onClick={() => { setShowAdd(false); setNewName('') }} className="p-1.5 text-text-3 hover:bg-bg-hover rounded transition-colors" title="Avbryt">
+            <IconXSmall />
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => setShowAdd(true)}
+          className="w-full flex items-center gap-1.5 px-4 py-2.5 text-sm text-text-3 hover:text-text-1 hover:bg-bg-hover/50 transition-colors border-t border-subtle"
+        >
+          <span>+</span><span>Lägg till kategori</span>
+        </button>
+      )}
+    </div>
+  )
+}
+
+function CategoriesSection() {
+  const [activeTab, setActiveTab] = useState<CatTab>('NEWS')
+
+  return (
+    <section>
+      <div className="mb-3">
+        <h2 className="text-sm font-semibold text-text-1">Kategorier</h2>
+        <p className="text-xs text-text-3 mt-0.5">Hantera kategorier för nyheter och evenemang</p>
+      </div>
+
+      <div className="flex gap-1 border-b border-subtle mb-4">
+        {CAT_TABS.map(t => (
+          <button
+            key={t.key}
+            onClick={() => setActiveTab(t.key)}
+            className={[
+              'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors',
+              activeTab === t.key
+                ? 'border-purple text-purple-light'
+                : 'border-transparent text-text-3 hover:text-text-1',
+            ].join(' ')}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'NEWS'       && <CategoryTabContent type="NEWS" />}
+      {activeTab === 'FAQ'        && <CategoryTabContent type="FAQ"  />}
+      {activeTab === 'onboarding' && <OnboardingTemplatePage />}
+    </section>
+  )
+}
+
+
+
 // ── Page ───────────────────────────────────────────────────────
 
 export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const qc            = useQueryClient()
   const { showToast } = useToast()
-  const { employee, isSuperAdmin } = useAuth()
+  const { employee, isSuperAdmin, isAdmin } = useAuth()
 
   const [oauthStep, setOauthStep] = useState(0)
   const [polling,   setPolling]   = useState(false)
@@ -284,8 +501,11 @@ export function SettingsPage() {
         )}
       </section>
 
+      {/* ── Kategorier ── */}
+      {(isAdmin || isSuperAdmin) && <CategoriesSection />}
+
       {/* ── Integrationer ── */}
-      <section>
+      {isSuperAdmin && <section>
         <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
           <p className="section-label px-5 py-4 border-b border-subtle">Integrationer</p>
 
@@ -380,10 +600,10 @@ export function SettingsPage() {
             )}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ── Användarhantering ── */}
-      <section>
+      {isSuperAdmin && <section>
         <h2 className="text-sm font-semibold text-text-1 mb-3">Användarhantering</h2>
         {empLoading ? (
           <div className="flex justify-center py-12"><Spinner /></div>
@@ -412,8 +632,45 @@ export function SettingsPage() {
             </table>
           </div>
         )}
-      </section>
+      </section>}
     </div>
+  )
+}
+
+// ── Small icons ────────────────────────────────────────────────
+
+function IconPencilSmall() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11.5 2.5a1.5 1.5 0 0 1 2.121 2.121L5 13.243 2 14l.757-3L11.5 2.5z"/>
+    </svg>
+  )
+}
+
+function IconTrashSmall() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="2 4 14 4"/>
+      <path d="M13 4l-.867 9.534A1 1 0 0 1 11.138 14H4.862a1 1 0 0 1-.995-.466L3 4"/>
+      <path d="M6.5 4V2.5h3V4"/>
+    </svg>
+  )
+}
+
+function IconCheckSmall() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="2 8 6 12 14 4"/>
+    </svg>
+  )
+}
+
+function IconXSmall() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <line x1="3" y1="3" x2="13" y2="13"/>
+      <line x1="13" y1="3" x2="3" y2="13"/>
+    </svg>
   )
 }
 

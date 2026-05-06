@@ -41,11 +41,6 @@ export interface InviteEmployeeRequest {
   employmentDate:  string | null
 }
 
-export interface BankInfo {
-  bankName:       string
-  accountNumber:  string
-  clearingNumber: string
-}
 
 export interface Education {
   id:          string
@@ -173,6 +168,7 @@ export interface CreateAssignmentRequest {
   projectName: string
   startDate:   string
   endDate?:    string
+  hourlyRate:  number
 }
 
 export interface UpdateClientRequest {
@@ -302,7 +298,7 @@ export interface CreateEventRequest {
 }
 
 // ── Categories ────────────────────────────────────────────────
-export type CategoryType = 'NEWS' | 'FAQ'
+export type CategoryType = 'NEWS' | 'FAQ' | 'EVENT'
 
 export interface Category {
   id:        string
@@ -314,6 +310,12 @@ export interface Category {
 export interface CreateCategoryRequest {
   name: string
   type: CategoryType
+}
+
+export interface OnboardingSettings {
+  welcomeMessage:           string | null
+  requireProfileCompletion: boolean
+  checklistItems:           string[]
 }
 
 // ── FAQ ───────────────────────────────────────────────────────
@@ -448,13 +450,14 @@ export interface PayrollSummaryDto {
 }
 
 export interface MonthSummaryDto {
-  year:         number
-  month:        number
-  employees:    PayrollSummaryDto[]
-  lockedCount:  number
-  draftCount:   number
-  missingCount: number
-  totalAmount:  number
+  year:            number
+  month:           number
+  employees:       PayrollSummaryDto[]
+  lockedEmployees: PayrollSummaryDto[]
+  lockedCount:     number
+  draftCount:      number
+  missingCount:    number
+  totalAmount:     number
 }
 
 export interface FortnoxConnectionDto {
@@ -477,4 +480,20 @@ export interface PageResponse<T> {
   totalPages:    number
   page:          number
   size:          number
+}
+
+// ── Hardware ───────────────────────────────────────────────────
+export interface EmployeeHardware {
+  id:           string
+  type:         string
+  name:         string
+  serialNumber: string | null
+  purchaseDate: string | null
+}
+
+export interface CreateHardwareRequest {
+  type:         string
+  name:         string
+  serialNumber: string | null
+  purchaseDate: string | null
 }

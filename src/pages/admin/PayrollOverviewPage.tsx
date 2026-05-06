@@ -154,7 +154,93 @@ export function PayrollOverviewPage() {
         <StatCard label="Intern tid denna månad" value={`${totalInternal.toFixed(1)}h`}              accent="purple"  />
       </div>
 
-      {/* Table */}
+      {/* Locked employees this month */}
+      <div>
+        <div className="mb-3">
+          <h2 className="text-sm font-semibold text-text-1">Klarmarkerade denna månad</h2>
+          <p className="text-xs text-text-3 mt-0.5">
+            {summary.lockedCount} av {summary.employees.length} har klarmarkerat
+          </p>
+        </div>
+
+        <div className="card p-0 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-subtle text-left">
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium">Anställd</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium text-right">Fakturerat</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium text-right">Internt</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium text-right">Frånvaro</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium text-right">Timpris</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium text-right">Belopp</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium">Status</th>
+                  <th className="px-4 py-3 text-xs text-text-3 font-medium">Åtgärd</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-subtle">
+                {summary.lockedEmployees.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-sm text-text-3">
+                      Ingen har klarmarkerat ännu
+                    </td>
+                  </tr>
+                ) : summary.lockedEmployees.map(emp => {
+                  const sent    = !!emp.sentToFortnoxAt
+                  const canSend = !sent
+                  return (
+                    <tr key={emp.employeeId} className="hover:bg-bg-hover transition-colors">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[10px] font-semibold text-purple-light shrink-0">
+                            {emp.initials}
+                          </div>
+                          <div>
+                            <p className="text-sm text-text-1 font-medium">{emp.fullName}</p>
+                            {emp.jobTitle && <p className="text-xs text-text-3">{emp.jobTitle}</p>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right text-text-2">{fmt(emp.billableHours)}h</td>
+                      <td className={clsx('px-4 py-3 text-right', (emp.internalHours ?? 0) === 0 ? 'text-text-3' : 'text-purple-light')}>
+                        {fmt(emp.internalHours)}h
+                      </td>
+                      <td className={clsx('px-4 py-3 text-right', (emp.totalAbsenceHours ?? 0) === 0 ? 'text-text-3' : 'text-danger')}>
+                        {fmt(emp.totalAbsenceHours)}h
+                      </td>
+                      <td className="px-4 py-3 text-right text-text-2">
+                        {emp.hourlyRate != null ? emp.hourlyRate.toLocaleString('sv-SE') + ' kr' : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right text-text-1 font-medium">
+                        {emp.totalAmount != null ? emp.totalAmount.toLocaleString('sv-SE') + ' kr' : '—'}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusIndicator emp={emp} />
+                      </td>
+                      <td className="px-4 py-3">
+                        {canSend ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            loading={submitOne.isPending && confirmOne?.employeeId === emp.employeeId}
+                            onClick={() => setConfirmOne(emp)}
+                          >
+                            Skicka till Fortnox
+                          </Button>
+                        ) : (
+                          <span className="text-xs text-success font-medium">✓ Skickad</span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Table — only non-locked employees */}
       <div className="card p-0 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -171,7 +257,7 @@ export function PayrollOverviewPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-subtle">
-              {summary.employees.map(emp => {
+              {summary.employees.filter(e => e.status !== 'LOCKED').map(emp => {
                 const sent     = !!emp.sentToFortnoxAt
                 const locked   = emp.status === 'LOCKED'
                 const canSend  = locked && !sent
@@ -227,8 +313,8 @@ export function PayrollOverviewPage() {
             </tbody>
           </table>
 
-          {summary.employees.length === 0 && (
-            <div className="py-12 text-center text-sm text-text-3">Inga anställda hittades.</div>
+          {summary.employees.filter(e => e.status !== 'LOCKED').length === 0 && (
+            <div className="py-12 text-center text-sm text-text-3">Alla har klarmarkerat.</div>
           )}
         </div>
       </div>
