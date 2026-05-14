@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { PageTransition } from '@/components/ui/PageTransition'
 import { ToastContainer } from '@/components/ui/Toast'
+import type { FeatureKey } from '@/types'
 
 // Guards: must be logged in
 export function ProtectedLayout() {
@@ -42,6 +43,15 @@ export function SuperAdminLayout() {
   const { isSuperAdmin } = useAuth()
 
   if (!isSuperAdmin) return <Navigate to="/dashboard" replace />
+
+  return <Outlet />
+}
+
+// Guards: feature must be enabled for the current user
+export function FeatureGuard({ feature }: { feature: FeatureKey }) {
+  const { features } = useAuth()
+
+  if (!features[feature]) return <Navigate to="/dashboard" replace />
 
   return <Outlet />
 }

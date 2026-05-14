@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { auth } from '@/lib/firebase'
 import api, { getApiCode } from '@/lib/api'
-import type { Employee, Role } from '@/types'
+import type { Employee, EmployeeFeatures, Role } from '@/types'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
 
 export function buildCan(role: Role | null) {
@@ -13,28 +13,43 @@ export function buildCan(role: Role | null) {
   }
 }
 
+const DEFAULT_FEATURES: EmployeeFeatures = { vacation: false, timeReport: false }
+
 interface AuthContextValue {
-  employee:     Employee | null
-  loading:      boolean
-  isAdmin:      boolean
-  isSuperAdmin: boolean
-  can:          ReturnType<typeof buildCan>
-  authError:    string | null
+  employee:        Employee | null
+  loading:         boolean
+  isAdmin:         boolean
+  isSuperAdmin:    boolean
+  can:             ReturnType<typeof buildCan>
+  features:        EmployeeFeatures
+  authError:       string | null
+  refreshEmployee: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  employee:     null,
-  loading:      true,
-  isAdmin:      false,
-  isSuperAdmin: false,
-  can:          buildCan(null),
-  authError:    null,
+  employee:        null,
+  loading:         true,
+  isAdmin:         false,
+  isSuperAdmin:    false,
+  can:             buildCan(null),
+  features:        DEFAULT_FEATURES,
+  authError:       null,
+  refreshEmployee: async () => {},
 })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [employee,  setEmployee]  = useState<Employee | null>(null)
   const [loading,   setLoading]   = useState(true)
   const [authError, setAuthError] = useState<string | null>(null)
+
+  async function refreshEmployee() {
+    try {
+      const res = await api.post<{ data: Employee }>('/api/auth/me')
+      setEmployee(res.data.data)
+    } catch {
+      // silent — if refresh fails, keep existing state
+    }
+  }
 
   useEffect(() => {
     // isMounted guards against state updates after unmount (e.g. StrictMode
@@ -86,16 +101,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (loading) return <LoadingScreen />
 
-  const role = employee?.role ?? null
+  const role        = employee?.role ?? null
+  const isSuperAdmin = role === 'SUPERADMIN'
 
   return (
     <AuthContext.Provider value={{
       employee,
       loading,
-      isAdmin:      role === 'ADMIN' || role === 'SUPERADMIN',
-      isSuperAdmin: role === 'SUPERADMIN',
-      can:          buildCan(role),
+      isAdmin:         role === 'ADMIN' || role === 'SUPERADMIN',
+      isSuperAdmin,
+      can:             buildCan(role),
+      features:        employee?.features ?? DEFAULT_FEATURES,
       authError,
+      refreshEmployee,
     }}>
       {children}
     </AuthContext.Provider>

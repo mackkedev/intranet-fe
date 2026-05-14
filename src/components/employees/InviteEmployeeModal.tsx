@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import clsx from 'clsx'
 import { Modal, Button } from '@/components/ui'
+import { DatePicker } from '@/components/ui/DatePicker'
 import { useInviteEmployee } from '@/hooks/useEmployees'
 import { useToast } from '@/components/ui/Toast'
 import { FieldError } from '@/components/ui/FieldError'
@@ -153,7 +154,17 @@ export function InviteEmployeeModal({ onClose }: Props) {
           </div>
           <div>
             <label className="field-label">Startdatum</label>
-            <input {...register('employmentDate')} type="date" className="field-input" />
+            <Controller
+              name="employmentDate"
+              control={control}
+              render={({ field }) => (
+                <DatePicker
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  placeholder="Välj startdatum"
+                />
+              )}
+            />
             <p className="text-[11px] text-text-3 mt-1">Lämna tomt om startdatum inte är bestämt ännu</p>
           </div>
         </div>

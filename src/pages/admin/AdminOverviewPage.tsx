@@ -135,21 +135,21 @@ export function AdminOverviewPage() {
       label:  `${pendingVacations} ledighetsansökning${pendingVacations === 1 ? '' : 'ar'} väntar på svar`,
       count:  pendingVacations,
       accent: 'bg-warning-bg text-warning',
-      to:     '/admin/vacations',
+      to:     '/admin/vacations?status=PENDING',
       icon:   <IconCalendar />,
     },
     totalUnplaced > 0 && {
       label:  `${totalUnplaced} konsult${totalUnplaced === 1 ? '' : 'er'} utan aktivt uppdrag`,
       count:  totalUnplaced,
       accent: 'bg-danger-bg text-danger',
-      to:     '/admin/placements',
+      to:     '/admin/placements?filter=unplaced',
       icon:   <IconUser />,
     },
     endingSoonCount > 0 && {
       label:  `${endingSoonCount} uppdrag löper ut inom 30 dagar`,
       count:  endingSoonCount,
       accent: 'bg-warning-bg text-warning',
-      to:     '/admin/placements',
+      to:     '/admin/placements?filter=ending',
       icon:   <IconClock />,
     },
   ].filter(Boolean) as Array<{ label: string; count: number; accent: string; to: string; icon: React.ReactNode }>
@@ -250,7 +250,7 @@ export function AdminOverviewPage() {
         <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-subtle flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-text-3">Oplacerade</p>
-            <Link to="/admin/placements" className="text-[11px] text-purple-light hover:underline">Hantera →</Link>
+            <Link to="/admin/placements?filter=unplaced" className="text-[11px] text-purple-light hover:underline">Hantera →</Link>
           </div>
           <div className="px-4 py-2">
             {placementsLoading ? (
@@ -284,7 +284,7 @@ export function AdminOverviewPage() {
         <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
           <div className="px-4 py-3 border-b border-subtle flex items-center justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-widest text-text-3">Avslutas snart</p>
-            <Link to="/admin/placements" className="text-[11px] text-purple-light hover:underline">Hantera →</Link>
+            <Link to="/admin/placements?filter=ending" className="text-[11px] text-purple-light hover:underline">Hantera →</Link>
           </div>
           <div className="px-4 py-2">
             {placementsLoading ? (

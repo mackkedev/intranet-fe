@@ -319,6 +319,20 @@
     border-color:     rgba(91,33,182,0.4);
     color:            #5b21b6;
   }
+
+  [data-theme="light"] input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+    color: #1C1A24;
+  }
+  [data-theme="light"] input[type="date"]::-webkit-datetime-edit-text {
+    color: #7E7897;
+  }
+  [data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: none;
+    opacity: 0.5;
+  }
+  [data-theme="light"] input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 0.9;
+  }
 }
 
 @keyframes fade-in {

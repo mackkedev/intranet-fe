@@ -1,5 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { usePlacements, useEndAssignment } from '@/hooks/usePlacements'
 import { useToast } from '@/components/ui/Toast'
 import { Avatar } from '@/components/ui/Avatar'
@@ -144,8 +145,12 @@ function StatCard({ label, value, accent = 'text-text-1', sub }: {
 // ── Page ───────────────────────────────────────────────────────
 
 export function PlacementsPage() {
+  const [searchParams]                  = useSearchParams()
   const [view,         setView]         = useState<View>('placements')
-  const [filter,       setFilter]       = useState<Filter>('all')
+  const [filter,       setFilter]       = useState<Filter>(() => {
+    const p = searchParams.get('filter')
+    return (p === 'active' || p === 'unplaced' || p === 'ending') ? p : 'all'
+  })
   const [assignTarget, setAssignTarget] = useState<UnplacedDto | null>(null)
   const [endTarget,    setEndTarget]    = useState<AssignmentDto | null>(null)
 

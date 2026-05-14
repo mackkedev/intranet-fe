@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import clsx from 'clsx'
 import { Spinner, Button, EmptyState } from '@/components/ui'
 import { LockConfirmModal } from '@/components/timereport/LockConfirmModal'
+import { ParentalWarningModal } from '@/components/timereport/ParentalWarningModal'
+import { BulkAbsenceModal } from '@/components/timereport/BulkAbsenceModal'
 import { useTimeReport, useUpdateEntries, useLockReport } from '@/hooks/useTimeReport'
 import { useHolidays } from '@/hooks/useHolidays'
 import { useToast } from '@/components/ui/Toast'
@@ -14,6 +16,7 @@ import {
   getInternalTypeLabel,
   getSelectTriggerStyle,
   isWeekend,
+  getDatesInRange,
 } from '@/lib/dateUtils'
 import type { DayType, InternalType, TimeEntryDto, EntryInput } from '@/types'
 
@@ -104,7 +107,8 @@ export function TimeReportPage() {
   )
 
   // Local overrides for day rows (while editing)
-  const [localRows, setLocalRows] = useState<Record<string, DayRow[]>>({})
+  const [localRows,       setLocalRows]       = useState<Record<string, DayRow[]>>({})
+  const [showBulkAbsence, setShowBulkAbsence] = useState(false)
 
   const isLocked = report?.status === 'LOCKED'
 
@@ -127,6 +131,17 @@ export function TimeReportPage() {
 
   function setRows(dateStr: string, rows: DayRow[]) {
     setLocalRows(prev => ({ ...prev, [dateStr]: rows }))
+  }
+
+  async function saveBulkAbsence(start: string, end: string, dayType: DayType, hours: number) {
+    if (!report) return
+    const dates = getDatesInRange(start, end).filter(d => !isWeekend(new Date(d + 'T00:00:00')))
+    const otherEntries = report.entries
+      .filter(e => !dates.includes(e.entryDate) && e.dayType !== 'RED_DAY')
+      .map<EntryInput>(e => ({ entryDate: e.entryDate, hours: e.hours, dayType: e.dayType, internalType: e.internalType, note: e.note || undefined }))
+    const bulkEntries = dates.map<EntryInput>(d => ({ entryDate: d, hours, dayType, internalType: null }))
+    await updateEntries.mutateAsync({ entries: [...otherEntries, ...bulkEntries] })
+    setLocalRows({})
   }
 
   async function saveDay(dateStr: string) {
@@ -234,14 +249,23 @@ export function TimeReportPage() {
             →
           </button>
         </div>
-        <Button
-          variant="primary"
-          disabled={isLocked}
-          className={isLocked ? 'opacity-50 cursor-not-allowed' : ''}
-          onClick={() => setShowLock(true)}
-        >
-          Klarmarkera månad
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            disabled={isLocked}
+            onClick={() => setShowBulkAbsence(true)}
+          >
+            Rapportera frånvaro
+          </Button>
+          <Button
+            variant="primary"
+            disabled={isLocked}
+            className={isLocked ? 'opacity-50 cursor-not-allowed' : ''}
+            onClick={() => setShowLock(true)}
+          >
+            Klarmarkera månad
+          </Button>
+        </div>
       </div>
 
       {/* Lock + salary status banners */}
@@ -427,6 +451,17 @@ export function TimeReportPage() {
         )}
         <StatRow label="Totalt arbetade" value={fmt(stats.billable + stats.internal)} color="#f0ecf8" always divider={stats.totalAbsence === 0} />
       </div>
+
+      {/* Bulk absence modal */}
+      {showBulkAbsence && (
+        <BulkAbsenceModal
+          year={currentYear}
+          month={currentMonth}
+          saving={updateEntries.isPending}
+          onSave={saveBulkAbsence}
+          onClose={() => setShowBulkAbsence(false)}
+        />
+      )}
 
       {/* Lock modal */}
       {showLock && (
@@ -622,6 +657,8 @@ function DayModal({ dateStr, rows, total, overMax, saving, onClose, onChange, on
   const dayName   = DAY_NAMES[d.getDay()]
   const dateLabel = `${d.getDate()} ${SWEDISH_MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`
 
+  const [parentalPending, setParentalPending] = useState<{ rowIndex: number } | null>(null)
+
   function updateRow(i: number, patch: Partial<DayRow>) {
     onChange(rows.map((r, idx) => idx === i ? { ...r, ...patch } : r))
   }
@@ -636,7 +673,18 @@ function DayModal({ dateStr, rows, total, overMax, saving, onClose, onChange, on
     onChange([...rows, { hours: 8, dayType: 'NORMAL', internalType: null, note: '' }])
   }
 
-  return createPortal(
+  return (
+    <>
+      {parentalPending && (
+        <ParentalWarningModal
+          onConfirm={() => {
+            updateRowType(parentalPending.rowIndex, 'PARENTAL')
+            setParentalPending(null)
+          }}
+          onClose={() => setParentalPending(null)}
+        />
+      )}
+      {createPortal(
     <AnimatePresence>
       <motion.div
         className="fixed inset-0 z-50 flex items-center justify-center px-4"
@@ -684,7 +732,13 @@ function DayModal({ dateStr, rows, total, overMax, saving, onClose, onChange, on
                 />
                 <GroupedTypePicker
                   combinedValue={toCombinedValue(row.dayType, row.internalType)}
-                  onChange={v => updateRowType(i, v)}
+                  onChange={v => {
+                    if (v === 'PARENTAL') {
+                      setParentalPending({ rowIndex: i })
+                    } else {
+                      updateRowType(i, v)
+                    }
+                  }}
                 />
                 <button
                   type="button"
@@ -729,6 +783,8 @@ function DayModal({ dateStr, rows, total, overMax, saving, onClose, onChange, on
       </motion.div>
     </AnimatePresence>,
     document.body
+      )}
+    </>
   )
 }
 

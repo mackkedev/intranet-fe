@@ -8,11 +8,12 @@ import { Button, Spinner, Modal } from '@/components/ui'
 import { useToast } from '@/components/ui/Toast'
 import { useFortnoxStatus, useFortnoxAuthUrl } from '@/hooks/useFortnox'
 import { useEmployees, useUpdateEmployeeRole, useSetEmployeeActive } from '@/hooks/useEmployees'
+import { useAllEmployeeFeatures, useUpdateEmployeeFeatures } from '@/hooks/useFeatures'
 import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '@/hooks/useCategories'
 import { OnboardingTemplatePage } from '@/pages/admin/OnboardingTemplatePage'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
-import type { ThemePreference, Category } from '@/types'
+import type { ThemePreference, Category, EmployeeFeatures, FeatureKey } from '@/types'
 import { Avatar } from '@/components/ui/Avatar'
 import { DeactivateEmployeeModal } from '@/components/employees/DeactivateEmployeeModal'
 import { formatSwedishDate } from '@/lib/dateUtils'
@@ -283,12 +284,11 @@ function CategoryDeleteDialog({ cat, onClose }: { cat: Category; onClose: () => 
   )
 }
 
-type CatTab = 'NEWS' | 'FAQ' | 'onboarding'
+type CatTab = 'NEWS' | 'FAQ'
 
 const CAT_TABS: { key: CatTab; label: string }[] = [
-  { key: 'NEWS',        label: 'Nyheter'        },
-  { key: 'FAQ',         label: 'FAQ'            },
-  { key: 'onboarding',  label: 'Onboarding-mall' },
+  { key: 'NEWS', label: 'Nyheter' },
+  { key: 'FAQ',  label: 'FAQ'     },
 ]
 
 function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
@@ -382,14 +382,136 @@ function CategoriesSection() {
         ))}
       </div>
 
-      {activeTab === 'NEWS'       && <CategoryTabContent type="NEWS" />}
-      {activeTab === 'FAQ'        && <CategoryTabContent type="FAQ"  />}
-      {activeTab === 'onboarding' && <OnboardingTemplatePage />}
+      {activeTab === 'NEWS' && <CategoryTabContent type="NEWS" />}
+      {activeTab === 'FAQ'  && <CategoryTabContent type="FAQ"  />}
     </section>
   )
 }
 
 
+
+// ── Feature access components ──────────────────────────────────
+
+const FEATURES: { key: FeatureKey; label: string }[] = [
+  { key: 'vacation',   label: 'Ledighet'   },
+  { key: 'timeReport', label: 'Tidrapport' },
+]
+
+function FeatureToggle({ enabled, disabled, onToggle }: {
+  enabled:  boolean
+  disabled: boolean
+  onToggle: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      disabled={disabled}
+      onClick={onToggle}
+      className={[
+        'relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none',
+        disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer',
+        enabled  ? 'bg-purple' : 'bg-bg-hover border border-subtle',
+      ].join(' ')}
+    >
+      <span className={[
+        'pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transform transition-transform',
+        enabled ? 'translate-x-4' : 'translate-x-0',
+      ].join(' ')} />
+    </button>
+  )
+}
+
+function FeatureRow({ emp, featureMap, onError }: {
+  emp:        Employee
+  featureMap: Map<string, EmployeeFeatures>
+  onError:    () => void
+}) {
+  const serverState = featureMap.get(emp.id) ?? { vacation: false, timeReport: false }
+  const [local, setLocal] = useState<EmployeeFeatures>(serverState)
+  const mut  = useUpdateEmployeeFeatures(emp.id)
+  const name = emp.profile ? `${emp.profile.firstName} ${emp.profile.lastName}` : emp.email
+
+  useEffect(() => {
+    setLocal(serverState)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverState.vacation, serverState.timeReport])
+
+  function toggle(key: FeatureKey) {
+    const next = !local[key]
+    setLocal(prev => ({ ...prev, [key]: next }))
+    mut.mutate({ [key]: next }, {
+      onError: () => {
+        setLocal(prev => ({ ...prev, [key]: !next }))
+        onError()
+      },
+    })
+  }
+
+  return (
+    <tr className="border-b border-subtle last:border-0 hover:bg-bg-hover/50 transition-colors">
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Avatar name={name} avatarUrl={emp.profile?.avatarUrl ?? null} size="sm" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-text-1 truncate">{name}</p>
+            <p className="text-xs text-text-3 truncate">{emp.email}</p>
+          </div>
+        </div>
+      </td>
+      {FEATURES.map(f => (
+        <td key={f.key} className="px-4 py-3 text-center">
+          <FeatureToggle
+            enabled={local[f.key]}
+            disabled={mut.isPending}
+            onToggle={() => toggle(f.key)}
+          />
+        </td>
+      ))}
+    </tr>
+  )
+}
+
+function FeaturesSection({ employees }: { employees: Employee[] }) {
+  const { data: allFeatures } = useAllEmployeeFeatures()
+  const { showToast }         = useToast()
+
+  const featureMap = new Map<string, EmployeeFeatures>(
+    (allFeatures ?? []).map(f => [f.employeeId, { vacation: f.vacation, timeReport: f.timeReport }])
+  )
+
+  const active = employees.filter(e => e.isActive)
+
+  return (
+    <section>
+      <h2 className="text-sm font-semibold text-text-1 mb-1">Funktionsåtkomst</h2>
+      <p className="text-xs text-text-3 mb-3">Styr vilka funktioner varje anställd kan använda.</p>
+      <div className="card p-0 overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-subtle text-left">
+              <th className="px-4 py-3 text-xs font-medium text-text-3">Anställd</th>
+              {FEATURES.map(f => (
+                <th key={f.key} className="px-4 py-3 text-xs font-medium text-text-3 text-center">{f.label}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {active.map(emp => (
+              <FeatureRow
+                key={emp.id}
+                emp={emp}
+                featureMap={featureMap}
+                onError={() => showToast('Något gick fel', 'error')}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
 
 // ── Page ───────────────────────────────────────────────────────
 
@@ -503,6 +625,17 @@ export function SettingsPage() {
 
       {/* ── Kategorier ── */}
       {(isAdmin || isSuperAdmin) && <CategoriesSection />}
+
+      {/* ── Onboarding-mall ── */}
+      {(isAdmin || isSuperAdmin) && (
+        <section>
+          <div className="mb-3">
+            <h2 className="text-sm font-semibold text-text-1">Onboarding-mall</h2>
+            <p className="text-xs text-text-3 mt-0.5">Välkomstmeddelande och checklista för nya anställda</p>
+          </div>
+          <OnboardingTemplatePage />
+        </section>
+      )}
 
       {/* ── Integrationer ── */}
       {isSuperAdmin && <section>
@@ -633,6 +766,9 @@ export function SettingsPage() {
           </div>
         )}
       </section>}
+
+      {/* ── Funktionsåtkomst ── */}
+      {isSuperAdmin && !empLoading && <FeaturesSection employees={sorted} />}
     </div>
   )
 }

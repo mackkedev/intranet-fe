@@ -28,3 +28,12 @@ export function useSubmitAllToFortnox(year: number, month: number) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll', year, month] }),
   })
 }
+
+export function useRetrySalarySubmission() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (reportId: string) =>
+      api.post(`/api/time-reports/${reportId}/retry-salary`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['payroll'] }),
+  })
+}

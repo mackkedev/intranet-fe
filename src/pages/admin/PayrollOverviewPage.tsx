@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import clsx from 'clsx'
 import { Spinner, Button, EmptyState, Modal } from '@/components/ui'
 import { SubmitConfirmModal } from '@/components/timereport/SubmitConfirmModal'
-import { useMonthSummary, useSubmitToFortnox, useSubmitAllToFortnox } from '@/hooks/usePayroll'
+import { useMonthSummary, useSubmitToFortnox, useSubmitAllToFortnox, useRetrySalarySubmission } from '@/hooks/usePayroll'
 import { useToast } from '@/components/ui/Toast'
 import { formatMonthYear } from '@/lib/dateUtils'
 import type { PayrollSummaryDto } from '@/types'
@@ -25,10 +25,18 @@ function StatusIndicator({ emp }: { emp: PayrollSummaryDto }) {
   const key  = sent ? 'sent' : emp.status
   const cfg  = STATUS_CONFIG[key] ?? STATUS_CONFIG['MISSING']
   return (
-    <span className="flex items-center gap-1.5">
-      <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', cfg.dot)} />
-      <span className={clsx('text-xs font-medium', cfg.text)}>{cfg.label}</span>
-    </span>
+    <div className="space-y-1">
+      <span className="flex items-center gap-1.5">
+        <span className={clsx('w-1.5 h-1.5 rounded-full shrink-0', cfg.dot)} />
+        <span className={clsx('text-xs font-medium', cfg.text)}>{cfg.label}</span>
+      </span>
+      {emp.salarySubmitError && !emp.salarySubmittedAt && (
+        <span className="flex items-center gap-1.5" title={emp.salarySubmitError}>
+          <span className="w-1.5 h-1.5 rounded-full bg-danger shrink-0" />
+          <span className="text-xs text-danger">Lönebilaga misslyckades</span>
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -40,6 +48,7 @@ export function PayrollOverviewPage() {
   const { data: summary, isLoading, isError } = useMonthSummary(year, month)
   const submitOne  = useSubmitToFortnox()
   const submitAll  = useSubmitAllToFortnox(year, month)
+  const retrySalary = useRetrySalarySubmission()
   const { showToast } = useToast()
 
   const [confirmOne, setConfirmOne] = useState<PayrollSummaryDto | null>(null)
@@ -72,6 +81,14 @@ export function PayrollOverviewPage() {
     () => (summary?.employees ?? []).reduce((s, e) => s + (e.internalHours ?? 0), 0),
     [summary]
   )
+
+  async function handleRetrySalary(emp: PayrollSummaryDto) {
+    if (!emp.reportId) return
+    await retrySalary.mutateAsync(emp.reportId, {
+      onSuccess: () => showToast(`Lönebilaga för ${emp.fullName} skickad till Fortnox`, 'success'),
+      onError:   () => showToast(`Misslyckades igen — kontrollera Fortnox-kopplingen`, 'error'),
+    })
+  }
 
   async function handleSubmitOne(emp: PayrollSummaryDto) {
     if (!emp.reportId) {
@@ -186,8 +203,9 @@ export function PayrollOverviewPage() {
                     </td>
                   </tr>
                 ) : summary.lockedEmployees.map(emp => {
-                  const sent    = !!emp.sentToFortnoxAt
-                  const canSend = !sent
+                  const sent         = !!emp.sentToFortnoxAt
+                  const canSend      = !sent
+                  const salaryFailed = !!emp.salarySubmitError && !emp.salarySubmittedAt
                   return (
                     <tr key={emp.employeeId} className="hover:bg-bg-hover transition-colors">
                       <td className="px-4 py-3">
@@ -218,18 +236,30 @@ export function PayrollOverviewPage() {
                         <StatusIndicator emp={emp} />
                       </td>
                       <td className="px-4 py-3">
-                        {canSend ? (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            loading={submitOne.isPending && confirmOne?.employeeId === emp.employeeId}
-                            onClick={() => setConfirmOne(emp)}
-                          >
-                            Skicka till Fortnox
-                          </Button>
-                        ) : (
-                          <span className="text-xs text-success font-medium">✓ Skickad</span>
-                        )}
+                        <div className="flex flex-col gap-1.5">
+                          {canSend ? (
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              loading={submitOne.isPending && confirmOne?.employeeId === emp.employeeId}
+                              onClick={() => setConfirmOne(emp)}
+                            >
+                              Skicka till Fortnox
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-success font-medium">✓ Faktura skickad</span>
+                          )}
+                          {salaryFailed && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={retrySalary.isPending && retrySalary.variables === emp.reportId}
+                              onClick={() => emp.reportId && handleRetrySalary(emp)}
+                            >
+                              Försök igen (lön)
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   )
@@ -258,9 +288,10 @@ export function PayrollOverviewPage() {
             </thead>
             <tbody className="divide-y divide-subtle">
               {summary.employees.filter(e => e.status !== 'LOCKED').map(emp => {
-                const sent     = !!emp.sentToFortnoxAt
-                const locked   = emp.status === 'LOCKED'
-                const canSend  = locked && !sent
+                const sent        = !!emp.sentToFortnoxAt
+                const locked      = emp.status === 'LOCKED'
+                const canSend     = locked && !sent
+                const salaryFailed = !!emp.salarySubmitError && !emp.salarySubmittedAt
 
                 return (
                   <tr key={emp.employeeId} className="hover:bg-bg-hover transition-colors">
@@ -292,20 +323,32 @@ export function PayrollOverviewPage() {
                       <StatusIndicator emp={emp} />
                     </td>
                     <td className="px-4 py-3">
-                      {canSend ? (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          loading={submitOne.isPending && confirmOne?.employeeId === emp.employeeId}
-                          onClick={() => setConfirmOne(emp)}
-                        >
-                          Skicka till Fortnox
-                        </Button>
-                      ) : sent ? (
-                        <span className="text-xs text-success font-medium">✓ Skickad</span>
-                      ) : (
-                        <span className="text-xs text-text-3">—</span>
-                      )}
+                      <div className="flex flex-col gap-1.5">
+                        {canSend ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            loading={submitOne.isPending && confirmOne?.employeeId === emp.employeeId}
+                            onClick={() => setConfirmOne(emp)}
+                          >
+                            Skicka till Fortnox
+                          </Button>
+                        ) : sent ? (
+                          <span className="text-xs text-success font-medium">✓ Faktura skickad</span>
+                        ) : (
+                          <span className="text-xs text-text-3">—</span>
+                        )}
+                        {salaryFailed && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={retrySalary.isPending && retrySalary.variables === emp.reportId}
+                            onClick={() => emp.reportId && handleRetrySalary(emp)}
+                          >
+                            Försök igen (lön)
+                          </Button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
