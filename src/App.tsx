@@ -24,7 +24,8 @@ import { PlacementsPage }       from '@/pages/admin/PlacementsPage'
 import { CrmListPage }          from '@/pages/admin/CrmListPage'
 import { CrmDetailPage }        from '@/pages/admin/CrmDetailPage'
 import { NewsCreatePage }       from '@/pages/admin/NewsCreatePage'
-import { EventCreatePage }      from '@/pages/admin/EventCreatePage'
+import { EventCreatePage }        from '@/pages/admin/EventCreatePage'
+import { EventAdminDetailPage }   from '@/pages/admin/EventAdminDetailPage'
 import { PublishPage }          from '@/pages/admin/PublishPage'
 import { CompetencySearchPage }  from '@/pages/admin/CompetencySearchPage'
 import { CandidatePipelinePage } from '@/pages/admin/CandidatePipelinePage'
@@ -74,6 +75,7 @@ export default function App() {
           <Route path="/admin/news/new"           element={<NewsCreatePage />} />
           <Route path="/admin/news/:id/edit"      element={<NewsCreatePage />} />
           <Route path="/admin/events/new"         element={<EventCreatePage />} />
+          <Route path="/admin/events/:id"         element={<EventAdminDetailPage />} />
           <Route path="/admin/events/:id/edit"    element={<EventCreatePage />} />
           <Route path="/admin/pipeline"            element={<CandidatePipelinePage />} />
         </Route>

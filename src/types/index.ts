@@ -360,6 +360,22 @@ export interface EventRsvpDto {
   notGoingCount: number
 }
 
+export interface EventAttendeeDto {
+  id:            string
+  name:          string
+  avatarUrl:     string | null
+  dietaryPrefs:  string | null
+  allergies:     string | null
+  drinksAlcohol: boolean | null
+}
+
+export interface EventAttendeesDto {
+  going:        EventAttendeeDto[]
+  maybe:        EventAttendeeDto[]
+  notGoing:     EventAttendeeDto[]
+  notResponded: EventAttendeeDto[]
+}
+
 // ── Candidate pipeline ────────────────────────────────────────
 export interface CandidateDto {
   id:        string

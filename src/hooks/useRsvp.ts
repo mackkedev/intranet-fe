@@ -1,12 +1,22 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
-import type { EventRsvpDto, RsvpStatus, ApiResponse } from '@/types'
+import type { EventRsvpDto, EventAttendeesDto, RsvpStatus, ApiResponse } from '@/types'
 
 export function useEventRsvp(eventId: string) {
   return useQuery({
     queryKey: ['rsvp', eventId],
     queryFn:  () =>
       api.get<ApiResponse<EventRsvpDto>>(`/api/events/${eventId}/rsvp`)
+         .then(r => r.data.data),
+    enabled: !!eventId,
+  })
+}
+
+export function useEventAttendees(eventId: string | null) {
+  return useQuery({
+    queryKey: ['events', eventId, 'attendees'],
+    queryFn:  () =>
+      api.get<ApiResponse<EventAttendeesDto>>(`/api/events/${eventId}/attendees`)
          .then(r => r.data.data),
     enabled: !!eventId,
   })
