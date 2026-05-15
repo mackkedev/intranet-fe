@@ -10,7 +10,6 @@ import { useTimeReport, useUpdateEntries, useLockReport } from '@/hooks/useTimeR
 import { useHolidays } from '@/hooks/useHolidays'
 import { useToast } from '@/components/ui/Toast'
 import {
-  formatMonthYear,
   formatSwedishDate,
   getDayLabel,
   getInternalTypeLabel,
@@ -24,34 +23,57 @@ const SWEDISH_DAYS    = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön']
 const WEEKEND_DAYS    = new Set([5, 6]) // Lör, Sön indices in SWEDISH_DAYS
 
 const ENTRY_ACCENT: Record<DayType, string> = {
-  NORMAL:     '#10b981',
-  INTERNAL:   '#7c3aed',
-  SICK:       '#f87171',
-  VAB:        '#f59e0b',
-  VACATION:   '#9d5ff5',
-  PARENTAL:   '#ec4899',
-  PATERNITY:  '#0ea5e9',
-  LEAVE:      '#64748b',
-  PERMISSION: '#f97316',
-  RED_DAY:    '#6b617e',
+  NORMAL:     'var(--entry-accent-normal)',
+  INTERNAL:   'var(--entry-accent-internal)',
+  SICK:       'var(--entry-accent-sick)',
+  VAB:        'var(--entry-accent-vab)',
+  VACATION:   'var(--entry-accent-vacation)',
+  PARENTAL:   'var(--entry-accent-parental)',
+  PATERNITY:  'var(--entry-accent-paternity)',
+  LEAVE:      'var(--entry-accent-leave)',
+  PERMISSION: 'var(--entry-accent-permission)',
+  RED_DAY:    'var(--entry-accent-red-day)',
 }
 
 const ENTRY_BG: Record<DayType, string> = {
-  NORMAL:     'rgba(16,185,129,0.07)',
-  INTERNAL:   'rgba(124,58,237,0.09)',
-  SICK:       'rgba(248,113,113,0.09)',
-  VAB:        'rgba(245,158,11,0.08)',
-  VACATION:   'rgba(157,95,245,0.09)',
-  PARENTAL:   'rgba(236,72,153,0.09)',
-  PATERNITY:  'rgba(14,165,233,0.09)',
-  LEAVE:      'rgba(100,116,139,0.08)',
-  PERMISSION: 'rgba(249,115,22,0.09)',
-  RED_DAY:    'rgba(107,97,126,0.06)',
+  NORMAL:     'var(--entry-bg-normal)',
+  INTERNAL:   'var(--entry-bg-internal)',
+  SICK:       'var(--entry-bg-sick)',
+  VAB:        'var(--entry-bg-vab)',
+  VACATION:   'var(--entry-bg-vacation)',
+  PARENTAL:   'var(--entry-bg-parental)',
+  PATERNITY:  'var(--entry-bg-paternity)',
+  LEAVE:      'var(--entry-bg-leave)',
+  PERMISSION: 'var(--entry-bg-permission)',
+  RED_DAY:    'var(--entry-bg-red-day)',
+}
+
+const ENTRY_BORDER: Record<DayType, string> = {
+  NORMAL:     'var(--entry-border-normal)',
+  INTERNAL:   'var(--entry-border-internal)',
+  SICK:       'var(--entry-border-sick)',
+  VAB:        'var(--entry-border-vab)',
+  VACATION:   'var(--entry-border-vacation)',
+  PARENTAL:   'var(--entry-border-parental)',
+  PATERNITY:  'var(--entry-border-paternity)',
+  LEAVE:      'var(--entry-border-leave)',
+  PERMISSION: 'var(--entry-border-permission)',
+  RED_DAY:    'var(--entry-border-red-day)',
 }
 const SWEDISH_MONTH_NAMES = [
   'januari','februari','mars','april','maj','juni',
   'juli','augusti','september','oktober','november','december',
 ]
+
+function workingDaysInMonth(year: number, month: number): number {
+  const days = new Date(year, month, 0).getDate()
+  let count = 0
+  for (let d = 1; d <= days; d++) {
+    const day = new Date(year, month - 1, d).getDay()
+    if (day !== 0 && day !== 6) count++
+  }
+  return count
+}
 
 type DayRow = { hours: number; dayType: DayType; internalType: InternalType | null; note: string }
 
@@ -158,7 +180,14 @@ export function TimeReportPage() {
     await updateEntries.mutateAsync({ entries: [...otherEntries, ...editedEntries] })
   }
 
+  const isPrevDisabled = useMemo(() => {
+    const minYear  = today.getFullYear() - 2
+    const minMonth = today.getMonth() + 1
+    return currentYear < minYear || (currentYear === minYear && currentMonth <= minMonth)
+  }, [currentYear, currentMonth])
+
   function prevMonth() {
+    if (isPrevDisabled) return
     if (currentMonth === 1) { setCurrentYear(y => y - 1); setCurrentMonth(12) }
     else setCurrentMonth(m => m - 1)
     setSelectedDate(null)
@@ -210,6 +239,23 @@ export function TimeReportPage() {
     e.dayType === 'VACATION'
   )
 
+  const filledWorkingDays = useMemo(() => {
+    const dates = new Set(
+      (report?.entries ?? [])
+        .filter(e => e.dayType !== 'RED_DAY')
+        .map(e => e.entryDate)
+    )
+    return dates.size
+  }, [report])
+
+  const totalWorkingDays = useMemo(
+    () => workingDaysInMonth(currentYear, currentMonth),
+    [currentYear, currentMonth]
+  )
+  const progressPct = totalWorkingDays > 0
+    ? Math.min(filledWorkingDays / totalWorkingDays, 1)
+    : 0
+
   if (isLoading) return (
     <div className="flex items-center justify-center py-24"><Spinner size="lg" /></div>
   )
@@ -228,82 +274,106 @@ export function TimeReportPage() {
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={prevMonth}
-            className="w-8 h-8 flex items-center justify-center rounded bg-bg-card border border-subtle text-text-2 hover:text-text-1 hover:bg-bg-hover transition-colors"
-          >
-            ←
-          </button>
-          <h1 className="text-base font-semibold text-text-1 min-w-[120px] text-center">
-            {formatMonthYear(currentYear, currentMonth)}
-          </h1>
-          <button
-            onClick={nextMonth}
-            disabled={isNextDisabled}
-            className="w-8 h-8 flex items-center justify-center rounded bg-bg-card border border-subtle text-text-2 hover:text-text-1 hover:bg-bg-hover transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            →
-          </button>
+    <div className="max-w-4xl space-y-5">
+
+      {/* ── Header ──────────────────────────────────────────────── */}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 mb-1">
+            <button
+              onClick={prevMonth}
+              disabled={isPrevDisabled}
+              className="w-7 h-7 flex items-center justify-center rounded-lg bg-bg-card border border-subtle text-text-3 hover:text-text-1 hover:bg-bg-hover transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <h1 className="text-2xl font-semibold text-text-1 capitalize">
+              {SWEDISH_MONTH_NAMES[currentMonth - 1]} {currentYear}
+            </h1>
+            <button
+              onClick={nextMonth}
+              disabled={isNextDisabled}
+              className="w-7 h-7 flex items-center justify-center rounded-lg bg-bg-card border border-subtle text-text-3 hover:text-text-1 hover:bg-bg-hover transition-colors disabled:opacity-25 disabled:cursor-not-allowed"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+
+            {isLocked && (
+              <span className="flex items-center gap-1.5 text-[11px] font-semibold text-success bg-success-bg border border-success/25 px-2.5 py-1 rounded-full ml-1">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+                Klarmarkerad
+              </span>
+            )}
+          </div>
+
+          {/* Progress strip */}
+          <div className="flex items-center gap-3 mt-2">
+            <div className="w-48 h-1 bg-bg-hover rounded-full overflow-hidden">
+              <div
+                className={clsx(
+                  'h-full rounded-full transition-all duration-500',
+                  isLocked ? 'bg-success' : progressPct === 1 ? 'bg-success' : 'bg-purple-light'
+                )}
+                style={{ width: `${progressPct * 100}%` }}
+              />
+            </div>
+            <span className="text-[11px] text-text-3">
+              {filledWorkingDays} av {totalWorkingDays} arbetsdagar
+            </span>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="secondary"
-            disabled={isLocked}
-            onClick={() => setShowBulkAbsence(true)}
-          >
+
+        <div className="flex items-center gap-2 shrink-0 pt-1">
+          <Button variant="secondary" disabled={isLocked} onClick={() => setShowBulkAbsence(true)}>
             Rapportera frånvaro
           </Button>
-          <Button
-            variant="primary"
-            disabled={isLocked}
-            className={isLocked ? 'opacity-50 cursor-not-allowed' : ''}
-            onClick={() => setShowLock(true)}
-          >
+          <Button variant="primary" disabled={isLocked} onClick={() => setShowLock(true)}>
             Klarmarkera månad
           </Button>
         </div>
       </div>
 
-      {/* Lock + salary status banners */}
+      {/* ── Status banners ───────────────────────────────────────── */}
       {isLocked && (
-        <div className="px-4 py-3 rounded-lg bg-success-bg border border-success/30 text-sm text-success flex items-center gap-2">
-          <span>✓</span>
-          <span>Månaden är klarmarkerad och skickad för granskning.</span>
-        </div>
+        <StatusBanner
+          variant="success"
+          icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>}
+          text="Månaden är klarmarkerad och skickad för granskning."
+        />
       )}
 
       {isLocked && report && (() => {
         if (report.salarySubmittedAt) return (
-          <div className="px-4 py-3 rounded-lg bg-success-bg border border-success/30 text-sm text-success flex items-center gap-2">
-            <span>✓</span>
-            <span>Löneunderlag skickat till Fortnox {formatSwedishDate(report.salarySubmittedAt)}</span>
-          </div>
+          <StatusBanner
+            variant="success"
+            icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>}
+            text={`Löneunderlag skickat till Fortnox ${formatSwedishDate(report.salarySubmittedAt)}`}
+          />
         )
         if (report.salarySubmitError) return (
-          <div className="px-4 py-3 rounded-lg bg-danger-bg border border-danger/30 text-sm text-danger flex items-center gap-2">
-            <span>⚠</span>
-            <span>Kunde inte skicka löneunderlag till Fortnox. Kontakta din administratör.</span>
-          </div>
+          <StatusBanner
+            variant="danger"
+            icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>}
+            text="Kunde inte skicka löneunderlag till Fortnox. Kontakta din administratör."
+          />
         )
         if (!hasAbsence) return (
-          <div className="px-4 py-3 rounded-lg bg-success-bg border border-success/30 text-sm text-success flex items-center gap-2">
-            <span>✓</span>
-            <span>Månaden har klarmarkerats automatiskt. Inga avvikelser att rapportera till Fortnox.</span>
-          </div>
+          <StatusBanner
+            variant="success"
+            icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>}
+            text="Inga avvikelser — månaden har klarmarkerats automatiskt utan Fortnox-rapportering."
+          />
         )
         return (
-          <div className="px-4 py-3 rounded-lg bg-warning-bg border border-warning/30 text-sm text-warning flex items-center gap-2">
-            <Spinner size="sm" />
-            <span>Löneunderlag skickas till Fortnox...</span>
-          </div>
+          <StatusBanner
+            variant="warning"
+            icon={<Spinner size="sm" />}
+            text="Löneunderlag skickas till Fortnox..."
+          />
         )
       })()}
 
-      {/* Calendar */}
+      {/* ── Calendar ─────────────────────────────────────────────── */}
       <div className="rounded-xl border border-subtle overflow-hidden bg-bg-card">
         {/* Day headers */}
         <div className="grid grid-cols-7 border-b border-subtle">
@@ -312,7 +382,7 @@ export function TimeReportPage() {
               key={d}
               className={clsx(
                 'py-2.5 text-center text-[10px] font-semibold tracking-widest uppercase',
-                WEEKEND_DAYS.has(i) ? 'text-text-3/50' : 'text-text-3'
+                WEEKEND_DAYS.has(i) ? 'text-text-3/40' : 'text-text-3'
               )}
             >
               {d}
@@ -323,22 +393,17 @@ export function TimeReportPage() {
         {/* Cells */}
         <div className="grid grid-cols-7">
           {grid.map((date, i) => {
-            if (!date) {
-              return (
-                <div
-                  key={i}
-                  className="min-h-[80px] border-b border-r border-subtle bg-bg/30"
-                />
-              )
-            }
+            if (!date) return (
+              <div key={i} className="min-h-[86px] border-b border-r border-subtle last:border-r-0 bg-bg-hover/30" />
+            )
 
-            const dateStr    = isoDate(date)
-            const weekend    = isWeekend(date)
-            const entries    = entriesByDate[dateStr] ?? []
-            const isRedDay   = entries.some(e => e.dayType === 'RED_DAY') || holidayMap.has(dateStr)
-            const isSelected = selectedDate === dateStr
-            const clickable  = !weekend && !isLocked && !isRedDay
-            const isToday    = dateStr === isoDate(today)
+            const dateStr     = isoDate(date)
+            const weekend     = isWeekend(date)
+            const entries     = entriesByDate[dateStr] ?? []
+            const isRedDay    = entries.some(e => e.dayType === 'RED_DAY') || holidayMap.has(dateStr)
+            const isSelected  = selectedDate === dateStr
+            const clickable   = !weekend && !isLocked && !isRedDay
+            const isToday     = dateStr === isoDate(today)
             const holidayName = holidayMap.get(dateStr) ?? null
 
             return (
@@ -346,45 +411,38 @@ export function TimeReportPage() {
                 key={dateStr}
                 onClick={() => clickable && handleDayClick(dateStr)}
                 className={clsx(
-                  'relative min-h-[80px] border-b border-r border-subtle p-2 transition-colors group',
+                  'relative min-h-[86px] border-b border-r border-subtle last:border-r-0 p-2 transition-colors group',
                   weekend || isRedDay
-                    ? 'bg-bg/30 cursor-default'
-                    : clickable ? 'cursor-pointer hover:bg-bg-hover/60' : 'cursor-default',
-                  isSelected && 'ring-2 ring-inset ring-purple-light bg-purple-bg/20',
+                    ? 'bg-bg-hover/40 cursor-default'
+                    : clickable ? 'cursor-pointer hover:bg-bg-hover/50' : 'cursor-default',
+                  isSelected && 'ring-2 ring-inset ring-purple/60 bg-purple-bg/25',
                 )}
               >
                 {/* Day number */}
-                <div className="flex items-center gap-1 mb-1.5">
-                  <span
-                    className={clsx(
-                      'text-[11px] font-semibold leading-none tabular-nums',
-                      isToday    ? 'text-purple-light'
-                      : isRedDay ? 'text-danger/70'
-                      : weekend  ? 'text-text-3/40'
-                      : 'text-text-3'
-                    )}
-                  >
+                <div className="mb-1.5">
+                  <span className={clsx(
+                    'inline-flex items-center justify-center text-[11px] font-semibold tabular-nums leading-none',
+                    isToday
+                      ? 'w-5 h-5 rounded-full bg-purple text-white'
+                      : isRedDay
+                        ? 'text-danger/60'
+                        : weekend
+                          ? 'text-text-3/35'
+                          : 'text-text-3'
+                  )}>
                     {date.getDate()}
                   </span>
-                  {isToday && !isRedDay && (
-                    <span className="w-1 h-1 rounded-full bg-purple-light shrink-0" />
-                  )}
                 </div>
 
-                {/* Red day label */}
+                {/* Holiday name */}
                 {isRedDay && (
-                  <div className="flex items-center gap-1 mt-0.5">
-                    <span className="text-[9px] text-danger/50">★</span>
-                    <span
-                      className="text-[9px] text-danger/60 leading-tight truncate capitalize"
-                      title={holidayName ?? 'Röd dag'}
-                    >
-                      {holidayName ?? 'Röd dag'}
-                    </span>
-                  </div>
+                  <p className="text-[9px] text-danger/55 leading-tight truncate capitalize mb-0.5"
+                    title={holidayName ?? 'Röd dag'}>
+                    {holidayName ?? 'Röd dag'}
+                  </p>
                 )}
 
-                {/* Regular entries */}
+                {/* Entries */}
                 {!weekend && !isRedDay && entries.map((e, idx) => (
                   <div
                     key={idx}
@@ -394,7 +452,8 @@ export function TimeReportPage() {
                       background: ENTRY_BG[e.dayType],
                     }}
                   >
-                    <span className="text-[11px] font-mono font-bold tabular-nums leading-none shrink-0" style={{ color: ENTRY_ACCENT[e.dayType] }}>
+                    <span className="text-[11px] font-mono font-bold tabular-nums leading-none shrink-0"
+                      style={{ color: ENTRY_ACCENT[e.dayType] }}>
                       {fmt(e.hours)}
                     </span>
                     <span className="text-[10px] text-text-2 leading-none truncate">
@@ -405,9 +464,9 @@ export function TimeReportPage() {
                   </div>
                 ))}
 
-                {/* Empty weekday hint */}
+                {/* Empty hint */}
                 {!weekend && !isRedDay && entries.length === 0 && clickable && (
-                  <span className="text-[9px] text-text-3/0 group-hover:text-text-3/50 transition-colors select-none">
+                  <span className="text-[9px] text-text-3/25 group-hover:text-text-3/50 transition-colors select-none">
                     + lägg till
                   </span>
                 )}
@@ -417,7 +476,7 @@ export function TimeReportPage() {
         </div>
       </div>
 
-      {/* Day modal */}
+      {/* ── Day modal ────────────────────────────────────────────── */}
       {selectedDate && !isLocked && (
         <DayModal
           dateStr={selectedDate}
@@ -435,24 +494,43 @@ export function TimeReportPage() {
         />
       )}
 
-      {/* Stats */}
-      <div className="card space-y-0 p-0 overflow-hidden">
-        <StatRow label="Fakturerbara timmar" value={fmt(stats.billable)} color="#10b981" always />
-        {stats.internal   > 0 && <StatRow label="Intern tid"      value={fmt(stats.internal)}   color="#7c3aed" />}
-        {stats.sick       > 0 && <StatRow label="Sjuktimmar"      value={fmt(stats.sick)}       color="#f87171" />}
-        {stats.vab        > 0 && <StatRow label="VAB-timmar"      value={fmt(stats.vab)}        color="#f59e0b" />}
-        {stats.parental   > 0 && <StatRow label="Föräldraledig"   value={fmt(stats.parental)}   color="#ec4899" />}
-        {stats.paternity  > 0 && <StatRow label="Pappadagar"      value={fmt(stats.paternity)}  color="#0ea5e9" />}
-        {stats.leave      > 0 && <StatRow label="Tjänstledig"     value={fmt(stats.leave)}      color="#64748b" />}
-        {stats.permission > 0 && <StatRow label="Permission"      value={fmt(stats.permission)} color="#f97316" />}
-        {stats.vacation   > 0 && <StatRow label="Semestertimmar"  value={fmt(stats.vacation)}   color="#9d5ff5" />}
+      {/* ── Stats panel ──────────────────────────────────────────── */}
+      <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
+        {/* Key metrics */}
+        <div className="grid grid-cols-3 divide-x divide-subtle border-b border-subtle">
+          <MetricBlock
+            label="Fakturerbart"
+            value={fmt(stats.billable)}
+            color={ENTRY_ACCENT.NORMAL}
+            subtext={`${stats.internal > 0 ? `+${fmt(stats.internal)} intern` : ''}`}
+          />
+          <MetricBlock
+            label="Frånvaro totalt"
+            value={stats.totalAbsence > 0 ? fmt(stats.totalAbsence) : '–'}
+            color={stats.totalAbsence > 0 ? 'var(--color-text-2)' : 'var(--color-text-3)'}
+          />
+          <MetricBlock
+            label="Totalt arbetade"
+            value={fmt(stats.billable + stats.internal)}
+            color="var(--color-text-1)"
+          />
+        </div>
+
+        {/* Absence breakdown */}
         {stats.totalAbsence > 0 && (
-          <StatRow label="Totalt frånvaro" value={fmt(stats.totalAbsence)} color="#a89ec0" divider />
+          <div className="px-5 py-4 flex flex-wrap gap-2">
+            {stats.sick       > 0 && <AbsenceChip label="Sjuk"          value={fmt(stats.sick)}       color={ENTRY_ACCENT.SICK}       bg={ENTRY_BG.SICK}       border={ENTRY_BORDER.SICK} />}
+            {stats.vab        > 0 && <AbsenceChip label="VAB"           value={fmt(stats.vab)}        color={ENTRY_ACCENT.VAB}        bg={ENTRY_BG.VAB}        border={ENTRY_BORDER.VAB} />}
+            {stats.parental   > 0 && <AbsenceChip label="Föräldraledig" value={fmt(stats.parental)}   color={ENTRY_ACCENT.PARENTAL}   bg={ENTRY_BG.PARENTAL}   border={ENTRY_BORDER.PARENTAL} />}
+            {stats.paternity  > 0 && <AbsenceChip label="Pappadagar"    value={fmt(stats.paternity)}  color={ENTRY_ACCENT.PATERNITY}  bg={ENTRY_BG.PATERNITY}  border={ENTRY_BORDER.PATERNITY} />}
+            {stats.leave      > 0 && <AbsenceChip label="Tjänstledig"   value={fmt(stats.leave)}      color={ENTRY_ACCENT.LEAVE}      bg={ENTRY_BG.LEAVE}      border={ENTRY_BORDER.LEAVE} />}
+            {stats.permission > 0 && <AbsenceChip label="Permission"    value={fmt(stats.permission)} color={ENTRY_ACCENT.PERMISSION} bg={ENTRY_BG.PERMISSION} border={ENTRY_BORDER.PERMISSION} />}
+            {stats.vacation   > 0 && <AbsenceChip label="Semester"      value={fmt(stats.vacation)}   color={ENTRY_ACCENT.VACATION}   bg={ENTRY_BG.VACATION}   border={ENTRY_BORDER.VACATION} />}
+          </div>
         )}
-        <StatRow label="Totalt arbetade" value={fmt(stats.billable + stats.internal)} color="#f0ecf8" always divider={stats.totalAbsence === 0} />
       </div>
 
-      {/* Bulk absence modal */}
+      {/* Modals */}
       {showBulkAbsence && (
         <BulkAbsenceModal
           year={currentYear}
@@ -462,8 +540,6 @@ export function TimeReportPage() {
           onClose={() => setShowBulkAbsence(false)}
         />
       )}
-
-      {/* Lock modal */}
       {showLock && (
         <LockConfirmModal
           loading={lockReport.isPending}
@@ -478,6 +554,60 @@ export function TimeReportPage() {
           }
         />
       )}
+    </div>
+  )
+}
+
+// ── StatusBanner ──────────────────────────────────────────────
+
+function StatusBanner({ variant, icon, text }: {
+  variant: 'success' | 'warning' | 'danger'
+  icon:    React.ReactNode
+  text:    string
+}) {
+  const styles = {
+    success: 'bg-success-bg border-success/25 text-success',
+    warning: 'bg-warning-bg border-warning/25 text-warning',
+    danger:  'bg-danger-bg  border-danger/25  text-danger',
+  }
+  return (
+    <div className={clsx('px-4 py-3 rounded-lg border text-sm flex items-center gap-2.5', styles[variant])}>
+      <span className="shrink-0 flex items-center">{icon}</span>
+      <span>{text}</span>
+    </div>
+  )
+}
+
+// ── MetricBlock ───────────────────────────────────────────────
+
+function MetricBlock({ label, value, color, subtext }: {
+  label:    string
+  value:    string
+  color:    string
+  subtext?: string
+}) {
+  return (
+    <div className="px-5 py-4">
+      <p className="text-xs font-medium text-text-3 mb-1.5">{label}</p>
+      <p className="text-xl font-semibold tabular-nums font-mono leading-none" style={{ color }}>
+        {value}
+      </p>
+      {subtext && <p className="text-[11px] text-text-3 mt-1">{subtext}</p>}
+    </div>
+  )
+}
+
+// ── AbsenceChip ───────────────────────────────────────────────
+
+function AbsenceChip({ label, value, color, bg, border }: {
+  label: string; value: string; color: string; bg: string; border: string
+}) {
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px]"
+      style={{ background: bg, border: `1px solid ${border}` }}>
+      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />
+      <span className="text-text-2">{label}</span>
+      <span className="font-semibold font-mono tabular-nums" style={{ color }}>{value}</span>
     </div>
   )
 }
@@ -788,24 +918,3 @@ function DayModal({ dateStr, rows, total, overMax, saving, onClose, onChange, on
   )
 }
 
-// ── StatRow ───────────────────────────────────────────────────
-
-function StatRow({ label, value, color, divider = false }: {
-  label:    string
-  value:    string
-  color:    string
-  always?:  boolean   // used by caller for conditional rendering, not consumed here
-  divider?: boolean
-}) {
-  return (
-    <div className={clsx(
-      'flex items-center justify-between px-4 py-2.5 border-b border-subtle last:border-0',
-      divider && 'border-t border-mild'
-    )}>
-      <span className="text-xs text-text-3">{label}</span>
-      <span className="text-sm font-semibold font-mono tabular-nums" style={{ color }}>
-        {value}
-      </span>
-    </div>
-  )
-}

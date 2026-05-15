@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
-import type { Employee, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest } from '@/types'
+import type { Employee, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest, OnboardingInfo } from '@/types'
 
 // ── Extended detail response ──────────────────────────────────
 
@@ -239,6 +239,16 @@ export function useCV(employeeId: string) {
       ).then(r => r.data.data ?? null),
     enabled: !!employeeId,
     retry: false,
+  })
+}
+
+export function useEmployeeOnboardingInfo(employeeId: string) {
+  return useQuery({
+    queryKey: ['employees', employeeId, 'onboarding-info'],
+    queryFn: () =>
+      api.get<ApiResponse<OnboardingInfo | null>>(`/api/employees/${employeeId}/onboarding-info`)
+         .then(r => r.data.data ?? null),
+    enabled: !!employeeId,
   })
 }
 
