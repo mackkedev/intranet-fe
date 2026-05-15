@@ -258,18 +258,6 @@ function RsvpCount({ label, count, color }: { label: string; count: number; colo
   )
 }
 
-function Chip({ children, variant }: { children: React.ReactNode; variant?: 'warning' }) {
-  return (
-    <span className={[
-      'inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full border',
-      variant === 'warning'
-        ? 'bg-warning-bg text-warning border-warning/20'
-        : 'bg-bg-hover text-text-2 border-subtle',
-    ].join(' ')}>
-      {children}
-    </span>
-  )
-}
 
 function IconCalendar() {
   return (
