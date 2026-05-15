@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { ProtectedLayout, AdminLayout, SuperAdminLayout } from '@/components/layout/ProtectedLayout'
+import { ProtectedLayout, AdminLayout, SuperAdminLayout, FeatureGuard } from '@/components/layout/ProtectedLayout'
 
 // Public
 import { LoginPage } from '@/pages/LoginPage'
@@ -32,6 +32,7 @@ import { BoardsPage }            from '@/pages/admin/BoardsPage'
 import { TimeReportPage }            from '@/pages/employee/TimeReportPage'
 import { PayrollOverviewPage }       from '@/pages/admin/PayrollOverviewPage'
 import { SettingsPage }              from '@/pages/admin/SettingsPage'
+import { OnboardingFormPage }        from '@/pages/OnboardingFormPage'
 
 export default function App() {
   return (
@@ -46,11 +47,16 @@ export default function App() {
         <Route path="/news"          element={<NewsPage />} />
         <Route path="/news/:id"      element={<NewsDetailPage />} />
         <Route path="/events"        element={<EventsPage />} />
-        <Route path="/vacation"      element={<VacationPage />} />
+        <Route element={<FeatureGuard feature="vacation" />}>
+          <Route path="/vacation" element={<VacationPage />} />
+        </Route>
         <Route path="/profile"       element={<ProfilePage />} />
         <Route path="/profile/edit"  element={<ProfileEditPage />} />
         <Route path="/faq"           element={<FaqPage />} />
-        <Route path="/time-report"   element={<TimeReportPage />} />
+        <Route path="/onboarding"    element={<OnboardingFormPage />} />
+        <Route element={<FeatureGuard feature="timeReport" />}>
+          <Route path="/time-report" element={<TimeReportPage />} />
+        </Route>
 
         {/* Admin only */}
         <Route element={<AdminLayout />}>

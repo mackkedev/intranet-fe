@@ -29,6 +29,18 @@ export function isWeekend(date: Date): boolean {
   return dow === 0 || dow === 6
 }
 
+/** All YYYY-MM-DD strings from start to end inclusive. */
+export function getDatesInRange(start: string, end: string): string[] {
+  const result: string[] = []
+  const current = new Date(start + 'T00:00:00')
+  const last    = new Date(end   + 'T00:00:00')
+  while (current <= last) {
+    result.push(current.toISOString().slice(0, 10))
+    current.setDate(current.getDate() + 1)
+  }
+  return result
+}
+
 export function getDayLabel(dayType: DayType): string {
   switch (dayType) {
     case 'NORMAL':     return 'Arbetstid'

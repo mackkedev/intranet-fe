@@ -12,6 +12,7 @@ import {
   useUpsertBenefits,
   useUpdateEmployeeProfile,
   useRetryFortnoxCreate,
+  useEmployeeOnboardingInfo,
 } from '@/hooks/useEmployees'
 import { useEndAssignment } from '@/hooks/usePlacements'
 import { useToast } from '@/components/ui/Toast'
@@ -25,26 +26,28 @@ import { OnboardingChecklist } from '@/components/employees/OnboardingChecklist'
 import { HardwareSection } from '@/components/employees/HardwareSection'
 import { useAuth } from '@/context/AuthContext'
 import api from '@/lib/api'
-import type { BenefitDto, Assignment, AssignmentDto, UnplacedDto } from '@/types'
+import type { BenefitDto, AssignmentDto, UnplacedDto } from '@/types'
 
-// ── Shared design primitives ──────────────────────────────────
+type TabId = 'profil' | 'uppdrag' | 'resurser' | 'admin'
+
+// ── Design primitives ─────────────────────────────────────────
 
 function SectionCard({
   title,
   action,
   children,
 }: {
-  title: React.ReactNode
-  action?: React.ReactNode
+  title:    string
+  action?:  React.ReactNode
   children: React.ReactNode
 }) {
   return (
-    <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-subtle flex items-center justify-between gap-3">
-        <div className="text-sm font-medium text-text-1 flex items-center gap-2">{title}</div>
+    <div className="bg-bg-card border border-subtle rounded-xl p-5">
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-text-3">{title}</p>
         {action && <div>{action}</div>}
       </div>
-      <div className="p-5">{children}</div>
+      {children}
     </div>
   )
 }
@@ -55,10 +58,10 @@ function GhostBtn({
   disabled,
   variant,
 }: {
-  children: React.ReactNode
-  onClick?: () => void
+  children:  React.ReactNode
+  onClick?:  () => void
   disabled?: boolean
-  variant?: 'default' | 'danger'
+  variant?:  'default' | 'danger'
 }) {
   return (
     <button
@@ -66,10 +69,10 @@ function GhostBtn({
       onClick={onClick}
       disabled={disabled}
       className={[
-        'text-xs border px-2.5 py-1 rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap',
+        'text-xs transition-colors disabled:opacity-50 whitespace-nowrap',
         variant === 'danger'
-          ? 'border-danger/40 text-danger hover:bg-danger-bg'
-          : 'border-subtle text-text-2 hover:bg-bg-hover',
+          ? 'border border-danger/40 text-danger hover:bg-danger-bg px-2.5 py-1 rounded-lg'
+          : 'text-text-3 hover:text-text-1',
       ].join(' ')}
     >
       {children}
@@ -85,6 +88,85 @@ function ProfileField({ label, value }: { label: string; value: string | null | 
         ? <p className="text-[13px] text-text-1">{value}</p>
         : <p className="text-[13px] text-text-3">—</p>
       }
+    </div>
+  )
+}
+
+// ── Tab bar ───────────────────────────────────────────────────
+
+function TabBar({
+  active,
+  onChange,
+  tabs,
+}: {
+  active:   TabId
+  onChange: (id: TabId) => void
+  tabs:     { id: TabId; label: string }[]
+}) {
+  return (
+    <div className="flex items-center border-b border-subtle gap-0.5">
+      {tabs.map(tab => (
+        <button
+          key={tab.id}
+          onClick={() => onChange(tab.id)}
+          className={[
+            'px-4 py-2.5 text-sm font-medium transition-colors relative',
+            active === tab.id
+              ? 'text-text-1 after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-purple after:rounded-full'
+              : 'text-text-3 hover:text-text-2',
+          ].join(' ')}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ── Three-dot overflow menu ───────────────────────────────────
+
+function ThreeDotsMenu({ items }: {
+  items: { label: string; onClick: () => void; variant?: 'danger' }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handle(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    if (open) document.addEventListener('mousedown', handle)
+    return () => document.removeEventListener('mousedown', handle)
+  }, [open])
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        className="w-7 h-7 rounded-lg flex items-center justify-center text-text-3 hover:bg-bg-hover hover:text-text-1 transition-colors text-lg leading-none select-none"
+      >
+        ···
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 z-20 bg-bg border border-subtle rounded-lg shadow-modal overflow-hidden min-w-[160px]">
+          {items.map(item => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => { item.onClick(); setOpen(false) }}
+              className={[
+                'w-full text-left px-3 py-2 text-xs transition-colors',
+                item.variant === 'danger'
+                  ? 'text-danger hover:bg-danger-bg'
+                  : 'text-text-1 hover:bg-bg-hover',
+              ].join(' ')}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -108,15 +190,10 @@ function benefitIcon(name: string): string {
   return '✦'
 }
 
-
 // ── Document row ──────────────────────────────────────────────
 
 function DocumentRow({
-  name,
-  fileData,
-  isLoading,
-  isPending,
-  onUpload,
+  name, fileData, isLoading, isPending, onUpload,
 }: {
   name:      string
   fileData:  { downloadUrl: string } | null | undefined
@@ -141,8 +218,8 @@ function DocumentRow({
 
   return (
     <div className="flex items-center gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
-      <div className="w-8 h-8 rounded-lg bg-danger-bg border border-danger/20 flex items-center justify-center shrink-0">
-        <svg className="w-4 h-4 text-danger" fill="currentColor" viewBox="0 0 24 24">
+      <div className="w-8 h-8 rounded-lg bg-bg flex items-center justify-center shrink-0">
+        <svg className="w-4 h-4 text-text-3" fill="currentColor" viewBox="0 0 24 24">
           <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 1.5L18.5 9H13V3.5zM8 13h8v1.5H8V13zm0 3h6v1.5H8V16zm0-6h3v1.5H8V10z" />
         </svg>
       </div>
@@ -174,6 +251,45 @@ function DocumentRow({
   )
 }
 
+// ── Onboarding info ───────────────────────────────────────────
+
+function OnboardingInfoSection({ employeeId }: { employeeId: string }) {
+  const { data } = useEmployeeOnboardingInfo(employeeId)
+
+  const rows: { icon: string; label: string; value: string; warning?: boolean }[] = []
+  if (data?.tShirtSize)   rows.push({ icon: '👕', label: 'T-shirt',        value: data.tShirtSize })
+  if (data?.hoodieSize)   rows.push({ icon: '🧥', label: 'Hoodie',         value: data.hoodieSize })
+  if (data?.dietaryPrefs) rows.push({ icon: '🥗', label: 'Matpreferenser', value: data.dietaryPrefs })
+  if (data?.allergies)    rows.push({ icon: '⚠️',  label: 'Allergier',      value: data.allergies, warning: true })
+  if (data?.drinksAlcohol !== null && data?.drinksAlcohol !== undefined)
+    rows.push({ icon: data.drinksAlcohol ? '🍷' : '🧃', label: 'Alkohol', value: data.drinksAlcohol ? 'Dricker alkohol' : 'Dricker ej alkohol' })
+
+  return (
+    <SectionCard title="Onboarding-info">
+      {rows.length === 0 ? (
+        <p className="text-[13px] text-text-3">Ingen info ifylld ännu.</p>
+      ) : (
+        <div className="space-y-3">
+          {rows.map(row => (
+            <div key={row.label} className="flex items-start gap-3">
+              <div className={[
+                'w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm leading-none',
+                row.warning ? 'bg-warning-bg border border-warning/20' : 'bg-bg',
+              ].join(' ')}>
+                {row.icon}
+              </div>
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-text-3">{row.label}</p>
+                <p className="text-[13px] text-text-1 mt-0.5">{row.value}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </SectionCard>
+  )
+}
+
 // ── Skills card ───────────────────────────────────────────────
 
 function SkillsSection({ employeeId }: { employeeId: string }) {
@@ -188,21 +304,15 @@ function SkillsSection({ employeeId }: { employeeId: string }) {
   const mutation                 = useSetEmployeeSkills(employeeId)
 
   const currentNames = empSkills.map(s => s.name)
-
   const suggestions = input.trim()
-    ? catalog
-        .map(s => s.name)
-        .filter(n => n.includes(input.trim().toLowerCase()) && !draft.includes(n))
-        .slice(0, 5)
+    ? catalog.map(s => s.name).filter(n => n.includes(input.trim().toLowerCase()) && !draft.includes(n)).slice(0, 5)
     : []
 
   function openAdd() {
     setDraft(currentNames); setInput(''); setError(null); setAdding(true)
     setTimeout(() => inputRef.current?.focus(), 50)
   }
-
   function cancel() { setAdding(false); setInput(''); setDraft([]) }
-
   function addToDraft(name?: string) {
     const val = (name ?? input).trim().toLowerCase()
     setInput('')
@@ -210,12 +320,10 @@ function SkillsSection({ employeeId }: { employeeId: string }) {
     setDraft(prev => [...prev, val])
     inputRef.current?.focus()
   }
-
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Enter')  { e.preventDefault(); addToDraft() }
     if (e.key === 'Escape') { cancel() }
   }
-
   function save() {
     setError(null)
     const pending = input.trim().toLowerCase()
@@ -238,13 +346,10 @@ function SkillsSection({ employeeId }: { employeeId: string }) {
           <span key={s} className="flex items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-full text-xs font-medium bg-purple-bg text-purple-light border border-purple/20">
             {s}
             {adding && (
-              <button onClick={() => setDraft(prev => prev.filter(x => x !== s))} className="hover:text-danger transition-colors leading-none">
-                ×
-              </button>
+              <button onClick={() => setDraft(prev => prev.filter(x => x !== s))} className="hover:text-danger transition-colors leading-none">×</button>
             )}
           </span>
         ))}
-
         {adding && (
           <div className="relative">
             <input
@@ -271,12 +376,10 @@ function SkillsSection({ employeeId }: { employeeId: string }) {
             )}
           </div>
         )}
-
         {displayed.length === 0 && !adding && (
           <p className="text-[13px] text-text-3">Inga kompetenser tillagda ännu</p>
         )}
       </div>
-
       {adding && (
         <div className="flex gap-2 mt-3">
           <button
@@ -297,10 +400,7 @@ function SkillsSection({ employeeId }: { employeeId: string }) {
 // ── Fortnox section ───────────────────────────────────────────
 
 function FortnoxSection({
-  employeeId,
-  fortnoxEmployeeId,
-  fortnoxCreateError,
-  isSuperAdmin,
+  employeeId, fortnoxEmployeeId, fortnoxCreateError, isSuperAdmin,
 }: {
   employeeId:         string
   fortnoxEmployeeId:  string | null | undefined
@@ -309,23 +409,16 @@ function FortnoxSection({
 }) {
   const [editing, setEditing] = useState(false)
   const [value,   setValue]   = useState(fortnoxEmployeeId ?? '')
-  const updateProfile = useUpdateEmployeeProfile(employeeId)
-  const retryFortnox  = useRetryFortnoxCreate(employeeId)
-  const { showToast } = useToast()
+  const updateProfile         = useUpdateEmployeeProfile(employeeId)
+  const retryFortnox          = useRetryFortnoxCreate(employeeId)
+  const { showToast }         = useToast()
 
-  useEffect(() => {
-    setValue(fortnoxEmployeeId ?? '')
-  }, [fortnoxEmployeeId])
+  useEffect(() => { setValue(fortnoxEmployeeId ?? '') }, [fortnoxEmployeeId])
 
   function save() {
     updateProfile.mutate(
       { fortnoxEmployeeId: value.trim() || null },
-      {
-        onSuccess: () => {
-          setEditing(false)
-          showToast('Fortnox anställd-ID sparat', 'success')
-        },
-      }
+      { onSuccess: () => { setEditing(false); showToast('Fortnox anställd-ID sparat', 'success') } }
     )
   }
 
@@ -342,17 +435,10 @@ function FortnoxSection({
   return (
     <SectionCard title="Fortnox-integration">
       <div className="space-y-3">
-
-        {/* Status — scenario A/B/C */}
         {fortnoxCreateError ? (
-          // Scenario B — fel vid skapande
           <div className="rounded-lg bg-danger-bg border border-danger/30 px-3 py-3 space-y-2">
-            <p className="text-[13px] text-danger flex items-center gap-1.5">
-              <span>⚠</span> Kunde inte skapas i Fortnox automatiskt.
-            </p>
-            <p className="text-[11px] text-text-3">
-              Kontrollera att Fortnox är anslutet och försök igen.
-            </p>
+            <p className="text-[13px] text-danger flex items-center gap-1.5"><span>⚠</span> Kunde inte skapas i Fortnox automatiskt.</p>
+            <p className="text-[11px] text-text-3">Kontrollera att Fortnox är anslutet och försök igen.</p>
             <button
               onClick={handleRetry}
               disabled={retryFortnox.isPending}
@@ -368,60 +454,37 @@ function FortnoxSection({
             </button>
           </div>
         ) : fortnoxEmployeeId ? (
-          // Scenario A — ok
           <div className="rounded-lg bg-success-bg border border-success/30 px-3 py-2.5 flex items-center gap-2">
             <span className="text-success text-sm">✓</span>
-            <p className="text-[13px] text-success">
-              Ansluten till Fortnox — EmployeeId: <span className="font-mono font-medium">{fortnoxEmployeeId}</span>
-            </p>
+            <p className="text-[13px] text-success">Ansluten till Fortnox — EmployeeId: <span className="font-mono font-medium">{fortnoxEmployeeId}</span></p>
           </div>
         ) : (
-          // Scenario C — saknar id, inget fel
           <div className="rounded-lg bg-warning-bg border border-warning/30 px-3 py-2.5 flex items-center gap-2">
             <span className="text-warning text-sm">◌</span>
             <p className="text-[13px] text-warning">Saknar Fortnox EmployeeId — kontakta administratören</p>
           </div>
         )}
 
-        {/* Manuell ID-redigering */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-3 mb-1">
-              Fortnox anställd-ID
-            </p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-text-3 mb-1">Fortnox anställd-ID</p>
             {editing ? (
               <div className="space-y-1.5">
-                <input
-                  value={value}
-                  onChange={e => setValue(e.target.value)}
-                  placeholder="t.ex. EL001"
-                  className="field-input text-xs py-1.5 w-48"
-                />
-                <p className="text-[11px] text-text-3">
-                  Hittas under Lön → Anställda i Fortnox.
-                </p>
+                <input value={value} onChange={e => setValue(e.target.value)} placeholder="t.ex. EL001" className="field-input text-xs py-1.5 w-48" />
+                <p className="text-[11px] text-text-3">Hittas under Lön → Anställda i Fortnox.</p>
               </div>
             ) : (
-              <p className={fortnoxEmployeeId ? 'text-[13px] text-text-1' : 'text-[13px] text-text-3'}>
-                {fortnoxEmployeeId ?? '—'}
-              </p>
+              <p className={fortnoxEmployeeId ? 'text-[13px] text-text-1' : 'text-[13px] text-text-3'}>{fortnoxEmployeeId ?? '—'}</p>
             )}
           </div>
-
           {isSuperAdmin && (
             <div className="shrink-0">
               {editing ? (
                 <div className="flex gap-1.5">
-                  <button
-                    onClick={save}
-                    disabled={updateProfile.isPending}
-                    className="text-xs bg-purple text-white px-3 py-1.5 rounded-lg hover:bg-purple/90 transition-colors disabled:opacity-50"
-                  >
+                  <button onClick={save} disabled={updateProfile.isPending} className="text-xs bg-purple text-white px-3 py-1.5 rounded-lg hover:bg-purple/90 transition-colors disabled:opacity-50">
                     {updateProfile.isPending ? 'Sparar…' : 'Spara'}
                   </button>
-                  <GhostBtn onClick={() => { setEditing(false); setValue(fortnoxEmployeeId ?? '') }}>
-                    Avbryt
-                  </GhostBtn>
+                  <GhostBtn onClick={() => { setEditing(false); setValue(fortnoxEmployeeId ?? '') }}>Avbryt</GhostBtn>
                 </div>
               ) : (
                 <GhostBtn onClick={() => setEditing(true)}>Redigera</GhostBtn>
@@ -430,55 +493,6 @@ function FortnoxSection({
           )}
         </div>
       </div>
-    </SectionCard>
-  )
-}
-
-// ── Assignment card ───────────────────────────────────────────
-
-function CurrentAssignmentSection({
-  assignment,
-  onEnd,
-  onEndImmediate,
-  onAssign,
-  endingPending,
-}: {
-  assignment:     Assignment | null
-  onEnd:          () => void
-  onEndImmediate: () => void
-  onAssign:       () => void
-  endingPending:  boolean
-}) {
-  const isEnded = assignment?.status === 'ENDED'
-
-  return (
-    <SectionCard
-      title="Nuvarande uppdrag"
-      action={!assignment ? <GhostBtn onClick={onAssign}>Tilldela uppdrag</GhostBtn> : undefined}
-    >
-      {assignment ? (
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[13px] font-medium text-text-1">{assignment.projectName}</p>
-            <p className="text-[12px] text-text-2 mt-0.5">{assignment.companyName}</p>
-            <p className="text-[11px] text-text-3 mt-0.5">
-              {assignment.startDate > format(new Date(), 'yyyy-MM-dd') ? 'Startar' : 'Startade'}{' '}
-              {format(new Date(assignment.startDate + 'T00:00:00'), 'd MMM yyyy', { locale: sv })}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className={isEnded ? 'badge-ended' : 'badge-active'}>
-              {isEnded ? 'Avslutad' : 'Aktiv'}
-            </span>
-            {isEnded
-              ? <GhostBtn onClick={onEndImmediate} disabled={endingPending}>Flytta till oplacerade</GhostBtn>
-              : <GhostBtn variant="danger" onClick={onEnd}>Avsluta</GhostBtn>
-            }
-          </div>
-        </div>
-      ) : (
-        <p className="text-[13px] text-text-3">Ingen aktiv placering</p>
-      )}
     </SectionCard>
   )
 }
@@ -493,6 +507,7 @@ export function EmployeeDetailPage() {
   const backLabel: string = state?.backLabel ?? 'Anställda'
   const backPath:  string = state?.backPath  ?? '/admin/employees'
 
+  const [activeTab,     setActiveTab]     = useState<TabId>('profil')
   const [editProfile,   setEditProfile]   = useState(false)
   const [endAssignment, setEndAssignment] = useState(false)
   const [assignOpen,    setAssignOpen]    = useState(false)
@@ -500,13 +515,11 @@ export function EmployeeDetailPage() {
   const { showToast } = useToast()
   const endMutation   = useEndAssignment()
 
-  // Benefits
   const { data: benefits }  = useBenefits(id ?? '')
   const upsertBenefits      = useUpsertBenefits(id ?? '')
   const [editingBenefits, setEditingBenefits] = useState(false)
   const [benefitList,     setBenefitList]     = useState<Array<{ name: string; description: string }>>([])
 
-  // Documents
   const { data: contractData, isLoading: contractLoading } = useContract(id ?? '')
   const { data: cvData,       isLoading: cvLoading }       = useCV(id ?? '')
   const uploadContract = useUploadContract(id ?? '')
@@ -544,23 +557,27 @@ export function EmployeeDetailPage() {
     ? 'bg-purple-bg text-purple-light border border-purple/20'
     : 'bg-bg-hover text-text-2 border border-subtle'
 
+  const tabs: { id: TabId; label: string }[] = [
+    { id: 'profil',   label: 'Profil'   },
+    { id: 'uppdrag',  label: 'Uppdrag'  },
+    { id: 'resurser', label: 'Resurser' },
+    { id: 'admin',    label: 'Admin'    },
+  ]
+
   const startEditBenefits = () => {
     setBenefitList((benefits ?? []).map(b => ({ name: b.name, description: b.description ?? '' })))
     setEditingBenefits(true)
   }
-
   const saveBenefits = () => {
     upsertBenefits.mutate(
-      benefitList
-        .filter(r => r.name.trim())
-        .map(r => ({ name: r.name.trim(), description: r.description.trim() || null })),
+      benefitList.filter(r => r.name.trim()).map(r => ({ name: r.name.trim(), description: r.description.trim() || null })),
       { onSuccess: () => setEditingBenefits(false) }
     )
   }
 
   return (
     <>
-      <div className="max-w-5xl space-y-4">
+      <div className="max-w-4xl space-y-6">
 
         {/* Back */}
         <button
@@ -570,253 +587,293 @@ export function EmployeeDetailPage() {
           ← {backLabel}
         </button>
 
-        <div className="grid grid-cols-[260px_1fr] gap-6 items-start">
+        {/* ── Header ────────────────────────────────────────── */}
+        <div className="flex items-start gap-5">
+          <AvatarUpload employeeId={data.id} name={name} avatarUrl={p?.avatarUrl ?? null} />
 
-          {/* ── Sidebar ─────────────────────────────────────── */}
-          <aside className="self-start bg-bg-card border border-subtle rounded-xl overflow-hidden">
-
-            {/* Avatar + identity */}
-            <div className="flex flex-col items-center text-center px-5 pt-5 pb-4 gap-3">
-              <AvatarUpload employeeId={data.id} name={name} avatarUrl={p?.avatarUrl ?? null} />
-
+          <div className="flex-1 min-w-0 pt-1">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-sm font-semibold text-text-1 leading-snug">{name}</h2>
-                {p?.jobTitle && <p className="text-[12px] text-text-2 mt-0.5">{p.jobTitle}</p>}
-              </div>
-
-              <div className="flex flex-wrap gap-1.5 justify-center">
-                <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium ${roleClass}`}>
-                  {roleLabel}
-                </span>
-                <span className={isEffectivelyActive ? 'badge-active' : 'badge-unplaced'}>
-                  {isEffectivelyActive ? 'Aktiv' : 'Inaktiv'}
-                </span>
-              </div>
-
-              {pendingTermination && (
-                <p className="text-[11px] text-warning">
-                  Avslutas {format(new Date(data.terminationDate! + 'T00:00:00'), 'd MMM yyyy', { locale: sv })}
-                </p>
-              )}
-            </div>
-
-            {/* Onboarding */}
-            <div className="border-t border-subtle px-5 py-4">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-text-3 mb-3">Onboarding</p>
-              <OnboardingChecklist employeeId={data.id} />
-            </div>
-          </aside>
-
-          {/* ── Main content ──────────────────────────────────── */}
-          <div className="space-y-4">
-
-            {/* Personal information */}
-            <SectionCard
-              title="Personlig information"
-              action={<GhostBtn onClick={() => setEditProfile(true)}>Redigera</GhostBtn>}
-            >
-              <div className="grid grid-cols-2 gap-x-8 gap-y-5">
-                <ProfileField label="Förnamn"       value={p?.firstName} />
-                <ProfileField label="Efternamn"     value={p?.lastName} />
-                <ProfileField label="E-post"        value={data.email} />
-                <ProfileField label="Telefon"       value={p?.phone} />
-                <ProfileField label="Adress"        value={p?.address} />
-                <ProfileField label="Nödkontakt"    value={p?.emergencyContact} />
-                <ProfileField
-                  label="Startdatum"
-                  value={p?.startDate ? format(new Date(p.startDate), 'd MMM yyyy', { locale: sv }) : null}
-                />
-                <ProfileField
-                  label="Födelsedatum"
-                  value={p?.birthDate ? format(new Date(p.birthDate), 'd MMM yyyy', { locale: sv }) : null}
-                />
-                {(isSuperAdmin || isAdmin) && (
-                  <ProfileField
-                    label="Anställningsform"
-                    value={data.salaryForm === 'MAN' ? 'Månadsanställd' : data.salaryForm === 'TIM' ? 'Timanställd' : null}
-                  />
-                )}
-              </div>
-            </SectionCard>
-
-
-            {/* Education — read-only for admin */}
-            <SectionCard title="Utbildning">
-              {!(data.education?.length) ? (
-                <p className="text-[13px] text-text-3">Ingen utbildning tillagd ännu.</p>
-              ) : (
-                <div>
-                  {data.education.map((e, i) => (
-                    <div key={e.id} className="flex items-start gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
-                      <div className={`w-2 h-2 rounded-full mt-[5px] shrink-0 ${EDU_COLORS[i % EDU_COLORS.length]}`} />
-                      <div>
-                        <p className="text-[13px] font-medium text-text-1">{e.institution}</p>
-                        <p className="text-[12px] text-text-2 mt-0.5">{e.degree} · {e.field}</p>
-                        <p className="text-[11px] text-text-3 mt-0.5">
-                          {e.startYear} – {e.endYear ?? 'pågående'}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                <h1 className="text-xl font-semibold text-text-1 leading-tight">{name}</h1>
+                {p?.jobTitle && <p className="text-sm text-text-2 mt-0.5">{p.jobTitle}</p>}
+                <div className="flex flex-wrap items-center gap-1.5 mt-2.5">
+                  <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-medium ${roleClass}`}>
+                    {roleLabel}
+                  </span>
+                  <span className={isEffectivelyActive ? 'badge-active' : 'badge-unplaced'}>
+                    {isEffectivelyActive ? 'Aktiv' : 'Inaktiv'}
+                  </span>
+                  {pendingTermination && (
+                    <span className="text-[11px] text-warning">
+                      Avslutas {format(new Date(data.terminationDate! + 'T00:00:00'), 'd MMM yyyy', { locale: sv })}
+                    </span>
+                  )}
                 </div>
-              )}
-            </SectionCard>
+              </div>
 
-            {/* Current assignment */}
-            <CurrentAssignmentSection
-              assignment={data.currentAssignment ?? null}
-              onEnd={() => setEndAssignment(true)}
-              onEndImmediate={() => {
-                const a = data.currentAssignment!
-                endMutation.mutate(
-                  { id: a.id, endDate: a.endDate ?? format(new Date(), 'yyyy-MM-dd') },
-                  { onSuccess: () => showToast('Konsulten är nu oplacerad', 'success') }
-                )
-              }}
-              onAssign={() => setAssignOpen(true)}
-              endingPending={endMutation.isPending}
-            />
+              <Button variant="secondary" size="sm" onClick={() => setEditProfile(true)}>
+                Redigera profil
+              </Button>
+            </div>
+          </div>
+        </div>
 
-            {/* Assignment history */}
-            <SectionCard title="Uppdragshistorik">
-              {!(data.assignments?.length) ? (
-                <p className="text-[13px] text-text-3">Inga uppdrag ännu.</p>
-              ) : (
-                <div>
-                  {data.assignments.map(a => (
-                    <div key={a.id} className="flex items-center justify-between gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
+        {/* ── Tabs ─────────────────────────────────────────── */}
+        <div className="space-y-5">
+          <TabBar active={activeTab} onChange={setActiveTab} tabs={tabs} />
+
+          {/* ── Profil ─────────────────────────────────────── */}
+          {activeTab === 'profil' && (
+            <div className="space-y-4">
+              <SectionCard title="Personlig information">
+                <div className="grid grid-cols-2 gap-x-8 gap-y-5">
+                  <ProfileField label="Förnamn"       value={p?.firstName} />
+                  <ProfileField label="Efternamn"     value={p?.lastName} />
+                  <ProfileField label="E-post"        value={data.email} />
+                  <ProfileField label="Telefon"       value={p?.phone} />
+                  <ProfileField label="Adress"        value={p?.address} />
+                  <ProfileField label="Nödkontakt"    value={p?.emergencyContact} />
+                  <ProfileField
+                    label="Startdatum"
+                    value={p?.startDate ? format(new Date(p.startDate), 'd MMM yyyy', { locale: sv }) : null}
+                  />
+                  <ProfileField
+                    label="Födelsedatum"
+                    value={p?.birthDate ? format(new Date(p.birthDate), 'd MMM yyyy', { locale: sv }) : null}
+                  />
+                  {(isSuperAdmin || isAdmin) && (
+                    <ProfileField
+                      label="Anställningsform"
+                      value={data.salaryForm === 'MAN' ? 'Månadsanställd' : data.salaryForm === 'TIM' ? 'Timanställd' : null}
+                    />
+                  )}
+                </div>
+              </SectionCard>
+
+              <div className="grid grid-cols-2 gap-4">
+                <SkillsSection employeeId={data.id} />
+                <OnboardingInfoSection employeeId={data.id} />
+              </div>
+
+              <SectionCard title="Utbildning">
+                {!(data.education?.length) ? (
+                  <p className="text-[13px] text-text-3">Ingen utbildning tillagd ännu.</p>
+                ) : (
+                  <div>
+                    {data.education.map((e, i) => (
+                      <div key={e.id} className="flex items-start gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
+                        <div className={`w-2 h-2 rounded-full mt-[5px] shrink-0 ${EDU_COLORS[i % EDU_COLORS.length]}`} />
+                        <div>
+                          <p className="text-[13px] font-medium text-text-1">{e.institution}</p>
+                          <p className="text-[12px] text-text-2 mt-0.5">{e.degree} · {e.field}</p>
+                          <p className="text-[11px] text-text-3 mt-0.5">{e.startYear} – {e.endYear ?? 'pågående'}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SectionCard>
+            </div>
+          )}
+
+          {/* ── Uppdrag ────────────────────────────────────── */}
+          {activeTab === 'uppdrag' && (
+            <div className="space-y-4">
+              <SectionCard
+                title="Nuvarande uppdrag"
+                action={!data.currentAssignment ? <GhostBtn onClick={() => setAssignOpen(true)}>Tilldela uppdrag</GhostBtn> : undefined}
+              >
+                {data.currentAssignment ? (() => {
+                  const a = data.currentAssignment
+                  const isEnded = a.status === 'ENDED'
+                  return (
+                    <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="text-[13px] font-medium text-text-1">{a.projectName}</p>
                         <p className="text-[12px] text-text-2 mt-0.5">{a.companyName}</p>
                         <p className="text-[11px] text-text-3 mt-0.5">
-                          {format(new Date(a.startDate), 'MMM yyyy')} –{' '}
-                          {a.endDate ? format(new Date(a.endDate), 'MMM yyyy') : 'pågående'}
+                          {a.startDate > today ? 'Startar' : 'Startade'}{' '}
+                          {format(new Date(a.startDate + 'T00:00:00'), 'd MMM yyyy', { locale: sv })}
                         </p>
                       </div>
-                      <span className={a.status === 'ACTIVE' ? 'badge-active' : 'badge-ended'}>
-                        {a.status === 'ACTIVE' ? 'Aktiv' : 'Avslutad'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionCard>
-
-            {/* Fortnox — SUPERADMIN only */}
-            {isSuperAdmin && (
-              <FortnoxSection
-                employeeId={data.id}
-                fortnoxEmployeeId={data.fortnoxEmployeeId}
-                fortnoxCreateError={data.fortnoxCreateError}
-                isSuperAdmin={isSuperAdmin}
-              />
-            )}
-
-            {/* Skills */}
-            <SkillsSection employeeId={data.id} />
-
-            {/* Hardware */}
-            <HardwareSection employeeId={data.id} canEdit={true} />
-
-            {/* Benefits */}
-            <SectionCard
-              title="Förmåner"
-              action={
-                !editingBenefits ? (
-                  <GhostBtn onClick={startEditBenefits}>
-                    {(benefits?.length ?? 0) > 0 ? 'Redigera' : 'Lägg till'}
-                  </GhostBtn>
-                ) : undefined
-              }
-            >
-              {editingBenefits ? (
-                <div className="space-y-2">
-                  {benefitList.map((row, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <input
-                        className="field-input flex-1 text-xs py-1.5"
-                        placeholder="Förmån (t.ex. Friskvårdsbidrag)"
-                        value={row.name}
-                        onChange={e => setBenefitList(l =>
-                          l.map((r, idx) => idx === i ? { ...r, name: e.target.value } : r)
-                        )}
-                      />
-                      <input
-                        className="field-input flex-1 text-xs py-1.5"
-                        placeholder="Värde (t.ex. 5 000 kr / år)"
-                        value={row.description}
-                        onChange={e => setBenefitList(l =>
-                          l.map((r, idx) => idx === i ? { ...r, description: e.target.value } : r)
-                        )}
-                      />
-                      <button
-                        onClick={() => setBenefitList(l => l.filter((_, idx) => idx !== i))}
-                        className="text-text-3 hover:text-danger transition-colors text-base leading-none"
-                      >×</button>
-                    </div>
-                  ))}
-                  <button
-                    onClick={() => setBenefitList(l => [...l, { name: '', description: '' }])}
-                    className="text-xs text-purple-light hover:underline"
-                  >
-                    + Lägg till förmån
-                  </button>
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      onClick={saveBenefits}
-                      disabled={upsertBenefits.isPending}
-                      className="text-xs bg-purple text-white px-3 py-1.5 rounded-lg hover:bg-purple/90 transition-colors disabled:opacity-50"
-                    >
-                      {upsertBenefits.isPending ? 'Sparar…' : 'Spara'}
-                    </button>
-                    <GhostBtn onClick={() => setEditingBenefits(false)}>Avbryt</GhostBtn>
-                  </div>
-                </div>
-              ) : !benefits?.length ? (
-                <p className="text-[13px] text-text-3">Inga förmåner tillagda ännu.</p>
-              ) : (
-                <div className="grid grid-cols-3 gap-2">
-                  {(benefits as BenefitDto[]).map(b => (
-                    <div key={b.id} className="bg-bg border border-subtle rounded-lg px-3 py-2.5 flex items-center gap-2">
-                      <span className="text-base leading-none shrink-0">{benefitIcon(b.name)}</span>
-                      <div className="min-w-0">
-                        <p className="text-[12px] font-medium text-text-1 truncate">{b.name}</p>
-                        {b.description && (
-                          <p className="text-[10px] text-text-3 truncate">{b.description}</p>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={isEnded ? 'badge-ended' : 'badge-active'}>
+                          {isEnded ? 'Avslutad' : 'Aktiv'}
+                        </span>
+                        {isEnded ? (
+                          <GhostBtn
+                            onClick={() => {
+                              endMutation.mutate(
+                                { id: a.id, endDate: a.endDate ?? format(new Date(), 'yyyy-MM-dd') },
+                                { onSuccess: () => showToast('Konsulten är nu oplacerad', 'success') }
+                              )
+                            }}
+                            disabled={endMutation.isPending}
+                          >
+                            Flytta till oplacerade
+                          </GhostBtn>
+                        ) : (
+                          <ThreeDotsMenu items={[
+                            { label: 'Avsluta uppdrag', onClick: () => setEndAssignment(true), variant: 'danger' },
+                          ]} />
                         )}
                       </div>
                     </div>
-                  ))}
-                </div>
+                  )
+                })() : (
+                  <p className="text-[13px] text-text-3">Ingen aktiv placering</p>
+                )}
+              </SectionCard>
+
+              <SectionCard title="Uppdragshistorik">
+                {!(data.assignments?.length) ? (
+                  <p className="text-[13px] text-text-3">Inga uppdrag ännu.</p>
+                ) : (
+                  <div>
+                    {data.assignments.map(a => (
+                      <div key={a.id} className="flex items-center justify-between gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
+                        <div>
+                          <p className="text-[13px] font-medium text-text-1">{a.projectName}</p>
+                          <p className="text-[12px] text-text-2 mt-0.5">{a.companyName}</p>
+                          <p className="text-[11px] text-text-3 mt-0.5">
+                            {format(new Date(a.startDate), 'MMM yyyy')} –{' '}
+                            {a.endDate ? format(new Date(a.endDate), 'MMM yyyy') : 'pågående'}
+                          </p>
+                        </div>
+                        <span className={a.status === 'ACTIVE' ? 'badge-active' : 'badge-ended'}>
+                          {a.status === 'ACTIVE' ? 'Aktiv' : 'Avslutad'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SectionCard>
+            </div>
+          )}
+
+          {/* ── Resurser ───────────────────────────────────── */}
+          {activeTab === 'resurser' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+
+                {/* Benefits */}
+                <SectionCard
+                  title="Förmåner"
+                  action={
+                    !editingBenefits ? (
+                      <GhostBtn onClick={startEditBenefits}>
+                        {(benefits?.length ?? 0) > 0 ? 'Redigera' : 'Lägg till'}
+                      </GhostBtn>
+                    ) : undefined
+                  }
+                >
+                  {editingBenefits ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2 mb-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-text-3">Förmån</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-text-3">Värde</p>
+                      </div>
+                      {benefitList.map((row, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <input
+                            className="field-input flex-1 text-xs py-1.5"
+                            placeholder="t.ex. Friskvårdsbidrag"
+                            value={row.name}
+                            onChange={e => setBenefitList(l => l.map((r, idx) => idx === i ? { ...r, name: e.target.value } : r))}
+                          />
+                          <input
+                            className="field-input flex-1 text-xs py-1.5"
+                            placeholder="t.ex. 5 000 kr / år"
+                            value={row.description}
+                            onChange={e => setBenefitList(l => l.map((r, idx) => idx === i ? { ...r, description: e.target.value } : r))}
+                          />
+                          <button
+                            onClick={() => setBenefitList(l => l.filter((_, idx) => idx !== i))}
+                            className="text-text-3 hover:text-danger transition-colors text-base leading-none"
+                          >×</button>
+                        </div>
+                      ))}
+                      <button onClick={() => setBenefitList(l => [...l, { name: '', description: '' }])} className="text-xs text-purple-light hover:underline">
+                        + Lägg till förmån
+                      </button>
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          onClick={saveBenefits}
+                          disabled={upsertBenefits.isPending}
+                          className="text-xs bg-purple text-white px-3 py-1.5 rounded-lg hover:bg-purple/90 transition-colors disabled:opacity-50"
+                        >
+                          {upsertBenefits.isPending ? 'Sparar…' : 'Spara'}
+                        </button>
+                        <GhostBtn onClick={() => setEditingBenefits(false)}>Avbryt</GhostBtn>
+                      </div>
+                    </div>
+                  ) : !benefits?.length ? (
+                    <p className="text-[13px] text-text-3">Inga förmåner tillagda ännu.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {(benefits as BenefitDto[]).map(b => (
+                        <div key={b.id} className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-bg flex items-center justify-center shrink-0 text-base leading-none">
+                            {benefitIcon(b.name)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-medium text-text-1">{b.name}</p>
+                            {b.description && <p className="text-[11px] text-text-3">{b.description}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </SectionCard>
+
+                {/* Documents */}
+                <SectionCard title="Dokument">
+                  <DocumentRow
+                    name="Anställningsavtal"
+                    fileData={contractData}
+                    isLoading={contractLoading}
+                    isPending={uploadContract.isPending}
+                    onUpload={file => uploadContract.mutate(file)}
+                  />
+                  <DocumentRow
+                    name="CV"
+                    fileData={cvData}
+                    isLoading={cvLoading}
+                    isPending={uploadCV.isPending}
+                    onUpload={file => uploadCV.mutate(file)}
+                  />
+                </SectionCard>
+
+              </div>
+
+              <HardwareSection employeeId={data.id} canEdit={true} />
+            </div>
+          )}
+
+          {/* ── Admin ──────────────────────────────────────── */}
+          {activeTab === 'admin' && (
+            <div className="space-y-4">
+              <SectionCard title="Onboarding">
+                <OnboardingChecklist employeeId={data.id} />
+              </SectionCard>
+
+              {isSuperAdmin && (
+                <FortnoxSection
+                  employeeId={data.id}
+                  fortnoxEmployeeId={data.fortnoxEmployeeId}
+                  fortnoxCreateError={data.fortnoxCreateError}
+                  isSuperAdmin={isSuperAdmin}
+                />
               )}
-            </SectionCard>
+            </div>
+          )}
 
-            {/* Documents */}
-            <SectionCard title="Dokument">
-              <DocumentRow
-                name="Anställningsavtal"
-                fileData={contractData}
-                isLoading={contractLoading}
-                isPending={uploadContract.isPending}
-                onUpload={file => uploadContract.mutate(file)}
-              />
-              <DocumentRow
-                name="CV"
-                fileData={cvData}
-                isLoading={cvLoading}
-                isPending={uploadCV.isPending}
-                onUpload={file => uploadCV.mutate(file)}
-              />
-            </SectionCard>
-
-          </div>
         </div>
       </div>
 
       {editProfile && (
         <EditProfileModal employee={data} isAdmin={true} onClose={() => setEditProfile(false)} />
       )}
-
 
       {assignOpen && (() => {
         const initials = (p ? `${p.firstName[0]}${p.lastName[0]}` : name.slice(0, 2)).toUpperCase()

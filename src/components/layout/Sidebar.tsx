@@ -174,6 +174,17 @@ function IconClock() {
   )
 }
 
+function IconClipboard() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+      <rect x="8" y="2" width="8" height="4" rx="1"/>
+      <line x1="9" y1="12" x2="15" y2="12"/>
+      <line x1="9" y1="16" x2="13" y2="16"/>
+    </svg>
+  )
+}
+
 function IconPayroll() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -194,13 +205,11 @@ function IconSignOut() {
 // ── Link definitions ───────────────────────────────────────────
 
 const employeeLinks = [
-  { to: '/dashboard',   label: 'Startsida',    icon: <IconDashboard /> },
-  { to: '/news',        label: 'Nyheter',      icon: <IconNews />      },
-  { to: '/events',      label: 'Evenemang',    icon: <IconCalendar />  },
-  { to: '/vacation',    label: 'Ledighet',     icon: <IconVacation />  },
-  { to: '/time-report', label: 'Tidrapport',   icon: <IconClock />     },
-  { to: '/profile',     label: 'Min profil',   icon: <IconProfile />   },
-  { to: '/faq',         label: 'FAQ',          icon: <IconFaq />       },
+  { to: '/dashboard', label: 'Startsida',  icon: <IconDashboard /> },
+  { to: '/news',      label: 'Nyheter',    icon: <IconNews />      },
+  { to: '/events',    label: 'Evenemang',  icon: <IconCalendar />  },
+  { to: '/profile',   label: 'Min profil', icon: <IconProfile />   },
+  { to: '/faq',       label: 'FAQ',        icon: <IconFaq />       },
 ]
 
 const superAdminLinks = [
@@ -223,8 +232,8 @@ const adminLinks = [
 // ── Sidebar ────────────────────────────────────────────────────
 
 export function Sidebar() {
-  const { isAdmin, isSuperAdmin, employee } = useAuth()
-  const unreadNews                          = useUnreadNewsCount()
+  const { isAdmin, isSuperAdmin, employee, features } = useAuth()
+  const unreadNews                                    = useUnreadNewsCount()
 
   const displayName = employee?.profile
     ? `${employee.profile.firstName} ${employee.profile.lastName}`
@@ -251,6 +260,15 @@ export function Sidebar() {
             badge={to === '/news' && unreadNews > 0 ? unreadNews : undefined}
           />
         ))}
+        {employee && !employee.onboardingFormComplete && (
+          <SidebarItem to="/onboarding" label="Onboarding" icon={<IconClipboard />} />
+        )}
+        {features.vacation && (
+          <SidebarItem to="/vacation" label="Ledighet" icon={<IconVacation />} />
+        )}
+        {features.timeReport && (
+          <SidebarItem to="/time-report" label="Tidrapport" icon={<IconClock />} />
+        )}
 
         {isAdmin && (
           <>

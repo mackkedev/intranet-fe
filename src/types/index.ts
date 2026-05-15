@@ -2,20 +2,36 @@
 export type Role            = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
 export type SalaryForm      = 'MAN' | 'TIM'
 export type ThemePreference = 'LIGHT' | 'DARK' | 'SYSTEM'
+export type FeatureKey      = 'vacation' | 'timeReport'
+
+export interface EmployeeFeatures {
+  vacation:   boolean
+  timeReport: boolean
+}
+
+export interface OnboardingInfo {
+  allergies:     string | null
+  tShirtSize:    string | null
+  dietaryPrefs:  string | null
+  hoodieSize:    string | null
+  drinksAlcohol: boolean | null
+}
 
 export interface Employee {
-  id:                 string
-  email:              string
-  role:               Role
-  isActive:           boolean
-  terminationDate:    string | null
-  employmentEndDate:  string | null
-  createdAt:          string
-  profile:            EmployeeProfile | null
-  salaryForm:         SalaryForm | null
-  fortnoxEmployeeId:  string | null
-  fortnoxCreateError: string | null
-  theme:              ThemePreference | null
+  id:                     string
+  email:                  string
+  role:                   Role
+  isActive:               boolean
+  terminationDate:        string | null
+  employmentEndDate:      string | null
+  createdAt:              string
+  profile:                EmployeeProfile | null
+  salaryForm:             SalaryForm | null
+  fortnoxEmployeeId:      string | null
+  fortnoxCreateError:     string | null
+  theme:                  ThemePreference | null
+  features?:              EmployeeFeatures
+  onboardingFormComplete: boolean
 }
 
 export interface EmployeeProfile {
@@ -447,6 +463,8 @@ export interface PayrollSummaryDto {
   status:               TimeReportStatus | 'MISSING'
   fortnoxInvoiceId:     string | null
   sentToFortnoxAt:      string | null
+  salarySubmittedAt:    string | null
+  salarySubmitError:    string | null
 }
 
 export interface MonthSummaryDto {

@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns'
 import { sv } from 'date-fns/locale'
@@ -350,13 +351,24 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
 
 // ── Page ───────────────────────────────────────────────────────
 
+type StatusFilter = 'all' | 'PENDING' | 'APPROVED' | 'REJECTED'
+
 export function VacationReviewPage() {
   const { can }        = useAuth()
+  const [searchParams] = useSearchParams()
   const [tab,          setTab]         = useState<Tab>('requests')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const s = searchParams.get('status')
+    return (s === 'PENDING' || s === 'APPROVED' || s === 'REJECTED') ? s : 'all'
+  })
   const [reviewTarget, setReviewTarget] = useState<{ vacation: VacationDto; action: 'approve' | 'reject' } | null>(null)
 
   const { data: vacations, isLoading } = useAllVacations()
   const { data: summary } = useVacationSummary()
+
+  const filteredVacations = statusFilter === 'all'
+    ? vacations
+    : vacations?.filter(v => v.status === statusFilter)
 
   return (
     <>
@@ -388,9 +400,9 @@ export function VacationReviewPage() {
           <>
             {/* Stat cards */}
             <div className="grid grid-cols-3 gap-3">
-              <StatCard label="Väntar"  value={summary?.pending}  valueClass="text-warning" active={false} onClick={() => {}} />
-              <StatCard label="Godkänd" value={summary?.approved} valueClass="text-success" active={false} onClick={() => {}} />
-              <StatCard label="Avvisad" value={summary?.rejected} valueClass="text-danger"  active={false} onClick={() => {}} />
+              <StatCard label="Väntar"  value={summary?.pending}  valueClass="text-warning" active={statusFilter === 'PENDING'}  onClick={() => setStatusFilter(f => f === 'PENDING'  ? 'all' : 'PENDING')} />
+              <StatCard label="Godkänd" value={summary?.approved} valueClass="text-success" active={statusFilter === 'APPROVED'} onClick={() => setStatusFilter(f => f === 'APPROVED' ? 'all' : 'APPROVED')} />
+              <StatCard label="Avvisad" value={summary?.rejected} valueClass="text-danger"  active={statusFilter === 'REJECTED'} onClick={() => setStatusFilter(f => f === 'REJECTED' ? 'all' : 'REJECTED')} />
             </div>
 
             {/* Table */}
@@ -413,7 +425,7 @@ export function VacationReviewPage() {
                   </tbody>
                 </table>
               </div>
-            ) : !vacations?.length ? (
+            ) : !filteredVacations?.length ? (
               <EmptyState
                 title="Inga ledighetsansökningar"
                 description="Ansökningar från anställda visas här."
@@ -433,7 +445,7 @@ export function VacationReviewPage() {
                     </tr>
                   </thead>
                   <motion.tbody variants={tbodyVariants} initial="hidden" animate="show">
-                    {vacations.map(v => (
+                    {filteredVacations.map(v => (
                       <motion.tr key={v.id} variants={rowVariants} className="border-b border-subtle last:border-0 hover:bg-bg-hover transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">

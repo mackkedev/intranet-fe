@@ -8,15 +8,26 @@ import { Button, Spinner, Modal } from '@/components/ui'
 import { useToast } from '@/components/ui/Toast'
 import { useFortnoxStatus, useFortnoxAuthUrl } from '@/hooks/useFortnox'
 import { useEmployees, useUpdateEmployeeRole, useSetEmployeeActive } from '@/hooks/useEmployees'
+import { useAllEmployeeFeatures, useUpdateEmployeeFeatures } from '@/hooks/useFeatures'
 import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '@/hooks/useCategories'
 import { OnboardingTemplatePage } from '@/pages/admin/OnboardingTemplatePage'
 import { useAuth } from '@/context/AuthContext'
 import { useTheme } from '@/context/ThemeContext'
-import type { ThemePreference, Category } from '@/types'
+import type { ThemePreference, Category, EmployeeFeatures, FeatureKey } from '@/types'
 import { Avatar } from '@/components/ui/Avatar'
 import { DeactivateEmployeeModal } from '@/components/employees/DeactivateEmployeeModal'
 import { formatSwedishDate } from '@/lib/dateUtils'
 import type { Employee, Role } from '@/types'
+
+// ── Types ──────────────────────────────────────────────────────
+
+type Section =
+  | 'utseende'
+  | 'kategorier'
+  | 'onboarding'
+  | 'integrationer'
+  | 'användare'
+  | 'funktioner'
 
 // ── Constants ──────────────────────────────────────────────────
 
@@ -33,7 +44,35 @@ function isExpiringSoon(dateStr: string | null): boolean {
   return expiry < cutoff
 }
 
-// ── Role management components ────────────────────────────────
+// ── Settings card ──────────────────────────────────────────────
+
+function SettingsCard({
+  title,
+  description,
+  children,
+  action,
+}: {
+  title:        string
+  description?: string
+  children:     React.ReactNode
+  action?:      React.ReactNode
+}) {
+  return (
+    <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
+      <div className="px-5 py-4 flex items-start justify-between gap-4 border-b border-subtle">
+        <div>
+          <p className="text-sm font-semibold text-text-1">{title}</p>
+          {description && <p className="text-xs text-text-3 mt-0.5">{description}</p>}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      <div className="p-5">{children}</div>
+    </div>
+  )
+}
+
+
+// ── Role management ────────────────────────────────────────────
 
 function RoleBadge({ role }: { role: Role }) {
   if (role === 'SUPERADMIN')
@@ -176,7 +215,7 @@ function EmployeeRow({ emp, currentUserId, isSuperAdmin }: {
   )
 }
 
-// ── Category components ─────────────────────────────────────────
+// ── Category components ────────────────────────────────────────
 
 function CategoryRow({ cat }: { cat: Category }) {
   const [editing,   setEditing]   = useState(false)
@@ -209,37 +248,20 @@ function CategoryRow({ cat }: { cat: Category }) {
               className="flex-1 text-sm bg-bg-input border border-subtle rounded px-2 py-1 text-text-1 focus:outline-none focus:border-purple/50"
               autoFocus
             />
-            <button
-              onClick={handleSave}
-              disabled={updateMut.isPending}
-              className="ml-2 p-1.5 text-success hover:bg-success-bg rounded transition-colors"
-              title="Spara"
-            >
+            <button onClick={handleSave} disabled={updateMut.isPending} className="ml-2 p-1.5 text-success hover:bg-success-bg rounded transition-colors" title="Spara">
               <IconCheckSmall />
             </button>
-            <button
-              onClick={() => { setEditing(false); setEditValue(cat.name) }}
-              className="p-1.5 text-text-3 hover:bg-bg-hover rounded transition-colors"
-              title="Avbryt"
-            >
+            <button onClick={() => { setEditing(false); setEditValue(cat.name) }} className="p-1.5 text-text-3 hover:bg-bg-hover rounded transition-colors" title="Avbryt">
               <IconXSmall />
             </button>
           </>
         ) : (
           <>
             <span className="flex-1 text-text-1" style={{ fontSize: 13 }}>{cat.name}</span>
-            <button
-              onClick={() => { setEditValue(cat.name); setEditing(true) }}
-              className="p-1.5 text-text-3 hover:text-text-1 hover:bg-bg-hover rounded transition-colors"
-              title="Redigera"
-            >
+            <button onClick={() => { setEditValue(cat.name); setEditing(true) }} className="p-1.5 text-text-3 hover:text-text-1 hover:bg-bg-hover rounded transition-colors" title="Redigera">
               <IconPencilSmall />
             </button>
-            <button
-              onClick={() => setDeleting(true)}
-              className="p-1.5 text-text-3 hover:text-danger hover:bg-danger-bg rounded transition-colors"
-              title="Ta bort"
-            >
+            <button onClick={() => setDeleting(true)} className="p-1.5 text-text-3 hover:text-danger hover:bg-danger-bg rounded transition-colors" title="Ta bort">
               <IconTrashSmall />
             </button>
           </>
@@ -260,42 +282,25 @@ function CategoryDeleteDialog({ cat, onClose }: { cat: Category; onClose: () => 
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={deleteMut.isPending}>Avbryt</Button>
-          <Button
-            variant="danger"
-            loading={deleteMut.isPending}
-            onClick={() =>
-              deleteMut.mutate(cat.id, {
-                onSuccess: () => { showToast('Kategori borttagen', 'success'); onClose() },
-                onError:   () => showToast('Något gick fel', 'error'),
-              })
-            }
-          >
+          <Button variant="danger" loading={deleteMut.isPending} onClick={() => deleteMut.mutate(cat.id, { onSuccess: () => { showToast('Kategori borttagen', 'success'); onClose() }, onError: () => showToast('Något gick fel', 'error') })}>
             Ta bort
           </Button>
         </>
       }
     >
       <p className="text-sm text-text-2">
-        Är du säker? Kategorin <span className="font-medium text-text-1">{cat.name}</span> tas bort
-        från alla nyheter och event.
+        Är du säker? Kategorin <span className="font-medium text-text-1">{cat.name}</span> tas bort från alla nyheter och event.
       </p>
     </Modal>
   )
 }
 
-type CatTab = 'NEWS' | 'FAQ' | 'onboarding'
-
-const CAT_TABS: { key: CatTab; label: string }[] = [
-  { key: 'NEWS',        label: 'Nyheter'        },
-  { key: 'FAQ',         label: 'FAQ'            },
-  { key: 'onboarding',  label: 'Onboarding-mall' },
-]
+type CatTab = 'NEWS' | 'FAQ'
 
 function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
-  const [showAdd,  setShowAdd]  = useState(false)
-  const [newName,  setNewName]  = useState('')
+  const [showAdd, setShowAdd] = useState(false)
+  const [newName, setNewName] = useState('')
   const { showToast } = useToast()
-
   const { data: categories, isLoading } = useCategories(type)
   const createMut = useCreateCategory()
 
@@ -309,7 +314,7 @@ function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
   }
 
   return (
-    <div className="card p-0 overflow-hidden">
+    <div className="rounded-lg border border-subtle overflow-hidden">
       {isLoading ? (
         <div className="flex justify-center py-8"><Spinner /></div>
       ) : (
@@ -322,7 +327,6 @@ function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
           {categories?.map(cat => <CategoryRow key={cat.id} cat={cat} />)}
         </>
       )}
-
       {showAdd ? (
         <div className="flex items-center gap-2 px-4 py-2.5 border-t border-subtle">
           <input
@@ -336,12 +340,8 @@ function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
             className="flex-1 text-sm bg-bg-input border border-subtle rounded px-2 py-1 text-text-1 focus:outline-none focus:border-purple/50"
             autoFocus
           />
-          <button onClick={handleAdd} disabled={createMut.isPending} className="p-1.5 text-success hover:bg-success-bg rounded transition-colors" title="Spara">
-            <IconCheckSmall />
-          </button>
-          <button onClick={() => { setShowAdd(false); setNewName('') }} className="p-1.5 text-text-3 hover:bg-bg-hover rounded transition-colors" title="Avbryt">
-            <IconXSmall />
-          </button>
+          <button onClick={handleAdd} disabled={createMut.isPending} className="p-1.5 text-success hover:bg-success-bg rounded transition-colors"><IconCheckSmall /></button>
+          <button onClick={() => { setShowAdd(false); setNewName('') }} className="p-1.5 text-text-3 hover:bg-bg-hover rounded transition-colors"><IconXSmall /></button>
         </div>
       ) : (
         <button
@@ -355,41 +355,93 @@ function CategoryTabContent({ type }: { type: 'NEWS' | 'FAQ' }) {
   )
 }
 
-function CategoriesSection() {
-  const [activeTab, setActiveTab] = useState<CatTab>('NEWS')
+// ── Feature access ─────────────────────────────────────────────
 
+const FEATURES: { key: FeatureKey; label: string }[] = [
+  { key: 'vacation',   label: 'Ledighet'   },
+  { key: 'timeReport', label: 'Tidrapport' },
+]
+
+function FeatureToggle({ enabled, disabled, onToggle }: {
+  enabled:  boolean
+  disabled: boolean
+  onToggle: () => void
+}) {
   return (
-    <section>
-      <div className="mb-3">
-        <h2 className="text-sm font-semibold text-text-1">Kategorier</h2>
-        <p className="text-xs text-text-3 mt-0.5">Hantera kategorier för nyheter och evenemang</p>
-      </div>
-
-      <div className="flex gap-1 border-b border-subtle mb-4">
-        {CAT_TABS.map(t => (
-          <button
-            key={t.key}
-            onClick={() => setActiveTab(t.key)}
-            className={[
-              'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors',
-              activeTab === t.key
-                ? 'border-purple text-purple-light'
-                : 'border-transparent text-text-3 hover:text-text-1',
-            ].join(' ')}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {activeTab === 'NEWS'       && <CategoryTabContent type="NEWS" />}
-      {activeTab === 'FAQ'        && <CategoryTabContent type="FAQ"  />}
-      {activeTab === 'onboarding' && <OnboardingTemplatePage />}
-    </section>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      disabled={disabled}
+      onClick={onToggle}
+      className={[
+        'relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors focus:outline-none',
+        disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer',
+        enabled  ? 'bg-purple' : 'bg-bg-hover border border-subtle',
+      ].join(' ')}
+    >
+      <span className={[
+        'pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transform transition-transform',
+        enabled ? 'translate-x-4' : 'translate-x-0',
+      ].join(' ')} />
+    </button>
   )
 }
 
+function FeatureRow({ emp, featureMap, onError }: {
+  emp:        Employee
+  featureMap: Map<string, EmployeeFeatures>
+  onError:    () => void
+}) {
+  const serverState = featureMap.get(emp.id) ?? { vacation: false, timeReport: false }
+  const [local, setLocal] = useState<EmployeeFeatures>(serverState)
+  const mut  = useUpdateEmployeeFeatures(emp.id)
+  const name = emp.profile ? `${emp.profile.firstName} ${emp.profile.lastName}` : emp.email
 
+  useEffect(() => {
+    setLocal(serverState)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverState.vacation, serverState.timeReport])
+
+  function toggle(key: FeatureKey) {
+    const next = !local[key]
+    setLocal(prev => ({ ...prev, [key]: next }))
+    mut.mutate({ [key]: next }, {
+      onError: () => { setLocal(prev => ({ ...prev, [key]: !next })); onError() },
+    })
+  }
+
+  return (
+    <tr className="border-b border-subtle last:border-0 hover:bg-bg-hover/50 transition-colors">
+      <td className="px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Avatar name={name} avatarUrl={emp.profile?.avatarUrl ?? null} size="sm" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-text-1 truncate">{name}</p>
+            <p className="text-xs text-text-3 truncate">{emp.email}</p>
+          </div>
+        </div>
+      </td>
+      {FEATURES.map(f => (
+        <td key={f.key} className="px-4 py-3 text-center">
+          <FeatureToggle enabled={local[f.key]} disabled={mut.isPending} onToggle={() => toggle(f.key)} />
+        </td>
+      ))}
+    </tr>
+  )
+}
+
+// ── Info row ───────────────────────────────────────────────────
+
+function InfoRow({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-text-3 w-28 shrink-0 text-xs">{label}</span>
+      <span className={clsx('text-xs', warn ? 'text-warning' : 'text-text-2')}>{value}</span>
+      {warn && <span className="text-warning text-[10px]">⚠ Snart utgånget</span>}
+    </div>
+  )
+}
 
 // ── Page ───────────────────────────────────────────────────────
 
@@ -399,14 +451,16 @@ export function SettingsPage() {
   const { showToast } = useToast()
   const { employee, isSuperAdmin, isAdmin } = useAuth()
 
-  const [oauthStep, setOauthStep] = useState(0)
-  const [polling,   setPolling]   = useState(false)
+  const [activeSection, setActiveSection] = useState<Section>('användare')
+  const [catTab,        setCatTab]        = useState<CatTab>('NEWS')
+  const [oauthStep,     setOauthStep]     = useState(0)
+  const [polling,       setPolling]       = useState(false)
 
   const { data: fortnox,   isLoading: fortnoxLoading } = useFortnoxStatus({ refetchInterval: polling ? 3000 : false })
   const { data: employees, isLoading: empLoading }      = useEmployees()
+  const { data: allFeatures }                           = useAllEmployeeFeatures()
   const authUrlQuery = useFortnoxAuthUrl()
 
-  // Polling — detect Fortnox connection
   useEffect(() => {
     if (polling && fortnox?.connected) {
       setPolling(false); setOauthStep(0)
@@ -424,7 +478,6 @@ export function SettingsPage() {
     return () => clearTimeout(t)
   }, [polling, showToast])
 
-  // OAuth callback
   useEffect(() => {
     if (searchParams.get('fortnox') === 'connected') {
       qc.invalidateQueries({ queryKey: ['fortnox-status'] })
@@ -441,7 +494,6 @@ export function SettingsPage() {
     }
   }
 
-  const activeStepIndex = oauthStep === 2 ? 1 : 0
   const { preference, setTheme } = useTheme()
 
   const sorted = [...(employees ?? [])].sort((a, b) => {
@@ -449,195 +501,268 @@ export function SettingsPage() {
     return order[a.role] - order[b.role]
   })
 
+  const featureMap = new Map<string, EmployeeFeatures>(
+    (allFeatures ?? []).map(f => [f.employeeId, { vacation: f.vacation, timeReport: f.timeReport }])
+  )
+
+  const activeStepIndex = oauthStep === 2 ? 1 : 0
+
+  const tabs: { id: Section; label: string; show: boolean }[] = [
+    { id: 'användare',     label: 'Användare',        show: isSuperAdmin },
+    { id: 'funktioner',    label: 'Funktionsåtkomst', show: isSuperAdmin },
+    { id: 'kategorier',    label: 'Kategorier',       show: isAdmin || isSuperAdmin },
+    { id: 'onboarding',    label: 'Onboarding',       show: isAdmin || isSuperAdmin },
+    { id: 'integrationer', label: 'Integrationer',    show: isSuperAdmin },
+    { id: 'utseende',      label: 'Utseende',         show: true },
+  ]
+
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="max-w-4xl">
+
       {/* Header */}
-      <div>
+      <div className="mb-5">
         <h1 className="text-xl font-semibold text-text-1">Inställningar</h1>
         <p className="text-sm text-text-3 mt-0.5">Hantera integrationer, roller och kontostatus</p>
       </div>
 
-      {/* ── Utseende ── */}
-      <section>
-        <div className="mb-3">
-          <h2 className="text-sm font-semibold text-text-1">Utseende</h2>
-          <p className="text-xs text-text-3 mt-0.5">Välj hur appen ska se ut</p>
-        </div>
-        <div className="grid grid-cols-3 gap-3">
-          {([
-            { value: 'LIGHT',  label: 'Ljust',          icon: <IconSun />     },
-            { value: 'DARK',   label: 'Mörkt',          icon: <IconMoon />    },
-            { value: 'SYSTEM', label: 'Följ systemet',  icon: <IconMonitor /> },
-          ] as { value: ThemePreference; label: string; icon: React.ReactNode }[]).map(opt => {
-            const active = preference === opt.value
-            return (
-              <button
-                key={opt.value}
-                onClick={() => setTheme(opt.value)}
-                className={[
-                  'flex flex-col items-center gap-3 rounded-xl border px-4 py-5 transition-colors',
-                  active
-                    ? 'border-purple/50 bg-purple-bg'
-                    : 'border-subtle bg-bg-card hover:bg-bg-hover',
-                ].join(' ')}
-              >
-                <span className={active ? 'text-purple-light' : 'text-text-3'}>
-                  {opt.icon}
-                </span>
-                <span className={[
-                  'text-[13px] font-medium',
-                  active ? 'text-text-1' : 'text-text-2',
-                ].join(' ')}>
-                  {opt.label}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        {preference === 'SYSTEM' && (
-          <p className="text-xs text-text-3 mt-2">
-            Anpassar sig automatiskt efter ditt operativsystems inställning.
-          </p>
-        )}
-      </section>
+      {/* Tab bar */}
+      <div className="flex gap-1 border-b border-subtle mb-6">
+        {tabs.filter(t => t.show).map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveSection(tab.id)}
+            className={[
+              'px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap',
+              activeSection === tab.id
+                ? 'border-purple text-purple-light'
+                : 'border-transparent text-text-3 hover:text-text-1',
+            ].join(' ')}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-      {/* ── Kategorier ── */}
-      {(isAdmin || isSuperAdmin) && <CategoriesSection />}
+      {/* Content */}
+      <div className="space-y-4">
 
-      {/* ── Integrationer ── */}
-      {isSuperAdmin && <section>
-        <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
-          <p className="section-label px-5 py-4 border-b border-subtle">Integrationer</p>
-
-          <div>
-            <div className="px-5 py-4 flex items-start gap-4">
-              <div className="w-10 h-10 rounded-lg bg-warning-bg border border-warning/30 flex items-center justify-center shrink-0">
-                <IconInvoice />
+          {/* Utseende */}
+          {activeSection === 'utseende' && (
+            <SettingsCard title="Utseende" description="Välj hur appen ska se ut">
+              <div className="grid grid-cols-3 gap-3">
+                {([
+                  { value: 'LIGHT',  label: 'Ljust',         icon: <IconSun />     },
+                  { value: 'DARK',   label: 'Mörkt',         icon: <IconMoon />    },
+                  { value: 'SYSTEM', label: 'Följ systemet', icon: <IconMonitorLg />},
+                ] as { value: ThemePreference; label: string; icon: React.ReactNode }[]).map(opt => {
+                  const active = preference === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      onClick={() => setTheme(opt.value)}
+                      className={[
+                        'flex flex-col items-center gap-3 rounded-xl border px-4 py-5 transition-colors',
+                        active
+                          ? 'border-purple/50 bg-purple-bg'
+                          : 'border-subtle bg-bg hover:bg-bg-hover',
+                      ].join(' ')}
+                    >
+                      <span className={active ? 'text-purple-light' : 'text-text-3'}>{opt.icon}</span>
+                      <span className={['text-[13px] font-medium', active ? 'text-text-1' : 'text-text-2'].join(' ')}>
+                        {opt.label}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-text-1">Fortnox</p>
-                {fortnoxLoading ? <Spinner size="sm" /> : fortnox?.connected ? (
-                  <p className="text-xs text-text-3 mt-0.5">Löneunderlag skickas automatiskt när anställda klarmarkerar</p>
+              {preference === 'SYSTEM' && (
+                <p className="text-xs text-text-3 mt-3">Anpassar sig automatiskt efter ditt operativsystems inställning.</p>
+              )}
+            </SettingsCard>
+          )}
+
+          {/* Kategorier */}
+          {activeSection === 'kategorier' && (
+            <SettingsCard title="Kategorier" description="Hantera kategorier för nyheter och FAQ">
+              <div className="flex gap-1 border-b border-subtle mb-4 -mx-5 px-5">
+                {([{ key: 'NEWS' as CatTab, label: 'Nyheter' }, { key: 'FAQ' as CatTab, label: 'FAQ' }]).map(t => (
+                  <button
+                    key={t.key}
+                    onClick={() => setCatTab(t.key)}
+                    className={[
+                      'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors',
+                      catTab === t.key
+                        ? 'border-purple text-purple-light'
+                        : 'border-transparent text-text-3 hover:text-text-1',
+                    ].join(' ')}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              <CategoryTabContent type={catTab} />
+            </SettingsCard>
+          )}
+
+          {/* Onboarding */}
+          {activeSection === 'onboarding' && (
+            <SettingsCard title="Onboarding-mall" description="Välkomstmeddelande och checklista för nya anställda">
+              <OnboardingTemplatePage />
+            </SettingsCard>
+          )}
+
+          {/* Integrationer */}
+          {activeSection === 'integrationer' && isSuperAdmin && (
+            <SettingsCard
+              title="Fortnox"
+              description={fortnox?.connected
+                ? 'Löneunderlag skickas automatiskt när anställda klarmarkerar'
+                : 'Koppla ditt Fortnox-konto för att skicka löneunderlag automatiskt'}
+              action={
+                fortnoxLoading ? <Spinner size="sm" /> : fortnox?.connected ? (
+                  <div className="flex items-center gap-2">
+                    <span className="badge-active">Ansluten</span>
+                    <Button variant="secondary" size="sm">Koppla från</Button>
+                  </div>
                 ) : (
-                  <p className="text-xs text-text-3 mt-0.5">Koppla ditt Fortnox-konto för att skicka löneunderlag automatiskt</p>
-                )}
-              </div>
-              {!fortnoxLoading && (
-                <div className="flex items-center gap-3 shrink-0">
-                  {fortnox?.connected ? (
-                    <>
-                      <span className="badge-active">Ansluten</span>
-                      <Button variant="secondary" size="sm" className="hover:text-danger hover:border-danger transition-colors">
-                        Koppla från
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-bg-hover text-text-3 border border-subtle">Ej ansluten</span>
-                      <Button variant="primary" size="sm" onClick={() => setOauthStep(o => o === 0 ? 1 : 0)}>
-                        Anslut Fortnox
-                      </Button>
-                    </>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-bg-hover text-text-3 border border-subtle">Ej ansluten</span>
+                    <Button variant="primary" size="sm" onClick={() => setOauthStep(o => o === 0 ? 1 : 0)}>
+                      Anslut Fortnox
+                    </Button>
+                  </div>
+                )
+              }
+            >
+              {fortnox?.connected && (
+                <div className="rounded-lg bg-bg border border-subtle px-4 py-3 space-y-2 mb-4">
+                  {fortnox.organisationName && <InfoRow label="Organisation" value={fortnox.organisationName} />}
+                  {fortnox.connectedAt      && <InfoRow label="Ansluten"     value={formatSwedishDate(fortnox.connectedAt)} />}
+                  {fortnox.tokenExpiresAt   && (
+                    <InfoRow label="Token går ut" value={formatSwedishDate(fortnox.tokenExpiresAt)} warn={isExpiringSoon(fortnox.tokenExpiresAt)} />
                   )}
                 </div>
               )}
-            </div>
 
-            {fortnox?.connected && (
-              <div className="mx-5 mb-4 px-4 py-3 rounded-lg bg-bg border border-subtle text-xs space-y-1.5">
-                {fortnox.organisationName && <InfoRow label="Organisation" value={fortnox.organisationName} />}
-                {fortnox.connectedAt      && <InfoRow label="Ansluten"     value={formatSwedishDate(fortnox.connectedAt)} />}
-                {fortnox.tokenExpiresAt   && (
-                  <InfoRow label="Token går ut" value={formatSwedishDate(fortnox.tokenExpiresAt)} warn={isExpiringSoon(fortnox.tokenExpiresAt)} />
-                )}
-              </div>
-            )}
-
-            {oauthStep > 0 && !fortnox?.connected && (
-              <div className="mx-5 mb-4 border border-subtle rounded-lg p-5 bg-bg space-y-5">
-                <div className="flex items-start gap-0">
-                  {OAUTH_STEPS.map((label, i) => {
-                    const done = i < activeStepIndex, current = i === activeStepIndex
-                    return (
-                      <div key={i} className="flex items-center flex-1 last:flex-none">
-                        <div className="flex flex-col items-center gap-1.5">
-                          <div className={clsx(
-                            'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
-                            done ? 'bg-success-bg text-success border border-success/30'
-                            : current ? 'bg-purple-bg text-purple-light border border-purple/40'
-                            : 'bg-bg-hover text-text-3 border border-subtle'
-                          )}>
-                            {done ? '✓' : i + 1}
+              {oauthStep > 0 && !fortnox?.connected && (
+                <div className="border border-subtle rounded-lg p-5 bg-bg space-y-5">
+                  <div className="flex items-start gap-0">
+                    {OAUTH_STEPS.map((label, i) => {
+                      const done = i < activeStepIndex, current = i === activeStepIndex
+                      return (
+                        <div key={i} className="flex items-center flex-1 last:flex-none">
+                          <div className="flex flex-col items-center gap-1.5">
+                            <div className={clsx(
+                              'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0',
+                              done    ? 'bg-success-bg text-success border border-success/30'
+                              : current ? 'bg-purple-bg text-purple-light border border-purple/40'
+                              : 'bg-bg-hover text-text-3 border border-subtle'
+                            )}>
+                              {done ? '✓' : i + 1}
+                            </div>
+                            <span className={clsx('text-[10px] text-center leading-tight max-w-[56px]', done ? 'text-success' : current ? 'text-text-2' : 'text-text-3')}>
+                              {label}
+                            </span>
                           </div>
-                          <span className={clsx('text-[10px] text-center leading-tight max-w-[56px]', done ? 'text-success' : current ? 'text-text-2' : 'text-text-3')}>
-                            {label}
-                          </span>
+                          {i < OAUTH_STEPS.length - 1 && (
+                            <div className={clsx('h-px flex-1 mx-1 mb-4', done ? 'bg-success/40' : 'bg-subtle')} />
+                          )}
                         </div>
-                        {i < OAUTH_STEPS.length - 1 && (
-                          <div className={clsx('h-px flex-1 mx-1 mb-4', done ? 'bg-success/40' : 'bg-subtle')} />
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
-                <p className="text-xs text-text-3">
-                  Ett nytt fönster öppnas där du loggar in på Fortnox och godkänner att intranätet får registrera löneunderlag åt dig.
-                </p>
-                {oauthStep === 2 && (
-                  <div className="flex items-center gap-2 text-xs text-warning">
-                    <Spinner size="sm" /><span>Väntar på bekräftelse från Fortnox...</span>
+                      )
+                    })}
                   </div>
-                )}
-                <div className="flex items-center gap-2">
-                  <Button variant="primary" size="sm" loading={authUrlQuery.isFetching} onClick={handleOpenFortnox}>
-                    {oauthStep === 2 ? 'Öppna igen →' : 'Öppna Fortnox →'}
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={() => { setOauthStep(0); setPolling(false) }}>
-                    Avbryt
-                  </Button>
+                  <p className="text-xs text-text-3">
+                    Ett nytt fönster öppnas där du loggar in på Fortnox och godkänner att intranätet får registrera löneunderlag åt dig.
+                  </p>
+                  {oauthStep === 2 && (
+                    <div className="flex items-center gap-2 text-xs text-warning">
+                      <Spinner size="sm" /><span>Väntar på bekräftelse från Fortnox...</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Button variant="primary" size="sm" loading={authUrlQuery.isFetching} onClick={handleOpenFortnox}>
+                      {oauthStep === 2 ? 'Öppna igen →' : 'Öppna Fortnox →'}
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => { setOauthStep(0); setPolling(false) }}>
+                      Avbryt
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </section>}
+              )}
 
-      {/* ── Användarhantering ── */}
-      {isSuperAdmin && <section>
-        <h2 className="text-sm font-semibold text-text-1 mb-3">Användarhantering</h2>
-        {empLoading ? (
-          <div className="flex justify-center py-12"><Spinner /></div>
-        ) : (
-          <div className="card p-0 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-subtle text-left">
-                  <th className="px-4 py-3 text-xs font-medium text-text-3">Anställd</th>
-                  <th className="px-4 py-3 text-xs font-medium text-text-3">Roll</th>
-                  <th className="px-4 py-3 text-xs font-medium text-text-3">Status</th>
-                  <th className="px-4 py-3 text-xs font-medium text-text-3">Rollbyte</th>
-                  <th className="px-4 py-3 text-xs font-medium text-text-3">Konto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map(emp => (
-                  <EmployeeRow
-                    key={emp.id}
-                    emp={emp}
-                    currentUserId={employee?.id ?? ''}
-                    isSuperAdmin={isSuperAdmin}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>}
+              {!oauthStep && !fortnox?.connected && (
+                <p className="text-[13px] text-text-3">Klicka på "Anslut Fortnox" för att starta OAuth-flödet.</p>
+              )}
+            </SettingsCard>
+          )}
+
+          {/* Användare */}
+          {activeSection === 'användare' && isSuperAdmin && (
+            <SettingsCard title="Användarhantering" description="Hantera roller och kontostatus för alla anställda">
+              {empLoading ? (
+                <div className="flex justify-center py-12"><Spinner /></div>
+              ) : (
+                <div className="-mx-5 -mb-5 rounded-b-xl overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-subtle text-left bg-bg/50">
+                        <th className="px-4 py-3 text-xs font-medium text-text-3">Anställd</th>
+                        <th className="px-4 py-3 text-xs font-medium text-text-3">Roll</th>
+                        <th className="px-4 py-3 text-xs font-medium text-text-3">Status</th>
+                        <th className="px-4 py-3 text-xs font-medium text-text-3">Rollbyte</th>
+                        <th className="px-4 py-3 text-xs font-medium text-text-3">Konto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sorted.map(emp => (
+                        <EmployeeRow
+                          key={emp.id}
+                          emp={emp}
+                          currentUserId={employee?.id ?? ''}
+                          isSuperAdmin={isSuperAdmin}
+                        />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </SettingsCard>
+          )}
+
+          {/* Funktioner */}
+          {activeSection === 'funktioner' && isSuperAdmin && !empLoading && (
+            <SettingsCard title="Funktionsåtkomst" description="Styr vilka funktioner varje anställd kan använda">
+              <div className="-mx-5 -mb-5 rounded-b-xl overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-subtle text-left bg-bg/50">
+                      <th className="px-4 py-3 text-xs font-medium text-text-3">Anställd</th>
+                      {FEATURES.map(f => (
+                        <th key={f.key} className="px-4 py-3 text-xs font-medium text-text-3 text-center">{f.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sorted.filter(e => e.isActive).map(emp => (
+                      <FeatureRow
+                        key={emp.id}
+                        emp={emp}
+                        featureMap={featureMap}
+                        onError={() => showToast('Något gick fel', 'error')}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SettingsCard>
+          )}
+
+      </div>
     </div>
   )
 }
 
-// ── Small icons ────────────────────────────────────────────────
+// ── Icons ──────────────────────────────────────────────────────
 
 function IconPencilSmall() {
   return (
@@ -646,7 +771,6 @@ function IconPencilSmall() {
     </svg>
   )
 }
-
 function IconTrashSmall() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -656,7 +780,6 @@ function IconTrashSmall() {
     </svg>
   )
 }
-
 function IconCheckSmall() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -664,7 +787,6 @@ function IconCheckSmall() {
     </svg>
   )
 }
-
 function IconXSmall() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -673,19 +795,6 @@ function IconXSmall() {
     </svg>
   )
 }
-
-// ── Small components ───────────────────────────────────────────
-
-function InfoRow({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-text-3 w-28 shrink-0">{label}</span>
-      <span className={warn ? 'text-warning' : 'text-text-2'}>{value}</span>
-      {warn && <span className="text-warning text-[10px]">⚠ Snart utgånget</span>}
-    </div>
-  )
-}
-
 function IconSun() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
@@ -701,7 +810,6 @@ function IconSun() {
     </svg>
   )
 }
-
 function IconMoon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
@@ -709,8 +817,7 @@ function IconMoon() {
     </svg>
   )
 }
-
-function IconMonitor() {
+function IconMonitorLg() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
       <rect x="2" y="3" width="20" height="14" rx="2"/>
@@ -719,14 +826,3 @@ function IconMonitor() {
   )
 }
 
-function IconInvoice() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-warning">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <polyline points="14 2 14 8 20 8"/>
-      <line x1="16" y1="13" x2="8" y2="13"/>
-      <line x1="16" y1="17" x2="8" y2="17"/>
-      <polyline points="10 9 9 9 8 9"/>
-    </svg>
-  )
-}
