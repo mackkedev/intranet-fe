@@ -153,9 +153,10 @@ interface PopoverProps {
   onClose:       () => void
   onEdit:        (id: string) => void
   onDelete:      (id: string) => void
+  onAdminDetail: (id: string) => void
 }
 
-function EventPopover({ event, isAdmin, onClose, onEdit, onDelete }: PopoverProps) {
+function EventPopover({ event, isAdmin, onClose, onEdit, onDelete, onAdminDetail }: PopoverProps) {
   const startTimeStr = event.allDay ? '08:00' : (event.startTime ?? null)
   const endTimeStr   = event.allDay ? '17:00' : (event.endTime ?? null)
 
@@ -233,6 +234,9 @@ function EventPopover({ event, isAdmin, onClose, onEdit, onDelete }: PopoverProp
         {/* Admin actions */}
         {isAdmin && (
           <div className="flex items-center gap-2 mt-4 pt-3 border-t border-subtle">
+            <Button variant="secondary" size="sm" onClick={() => onAdminDetail(event.id)}>
+              Detaljerad vy
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => onEdit(event.id)}>
               Redigera
             </Button>
@@ -519,6 +523,7 @@ export function EventsPage() {
           onClose={() => setSelectedEvent(null)}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onAdminDetail={id => { setSelectedEvent(null); navigate(`/admin/events/${id}`) }}
         />
       )}
 
@@ -529,6 +534,7 @@ export function EventsPage() {
           onClose={() => setDeleteTarget(null)}
         />
       )}
+
     </>
   )
 }
