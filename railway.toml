@@ -1,0 +1,5 @@
+[build]
+buildCommand = "echo 'built in CI'"
+
+[deploy]
+startCommand = "npx serve -s dist -l $PORT"
