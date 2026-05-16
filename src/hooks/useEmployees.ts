@@ -2,6 +2,29 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
 import type { Employee, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest, OnboardingInfo } from '@/types'
 
+// ── Praktisk info ─────────────────────────────────────────────
+
+export interface PracticalInfoEntry {
+  id: string
+  fullName: string
+  jobTitle: string | null
+  email: string
+  allergies: string | null
+  tShirtSize: string | null
+  dietaryPrefs: string | null
+  hoodieSize: string | null
+  drinksAlcohol: boolean | null
+}
+
+export function usePracticalInfo() {
+  return useQuery({
+    queryKey: ['employees', 'practical-info'],
+    queryFn: () =>
+      api.get<ApiResponse<PracticalInfoEntry[]>>('/api/employees/practical-info')
+         .then(r => r.data.data ?? []),
+  })
+}
+
 // ── Extended detail response ──────────────────────────────────
 
 export interface EmployeeDetail extends Employee {
