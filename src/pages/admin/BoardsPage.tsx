@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Modal, Button } from '@/components/ui'
 import { format, parseISO } from 'date-fns'
@@ -16,12 +17,26 @@ import {
   useCardAttachments, useUploadCardAttachment, useDeleteCardAttachment,
 } from '@/hooks/useBoards'
 import { useEmployees } from '@/hooks/useEmployees'
-import type { BoardDto, BoardColumn, BoardCard, BoardComment, CardAttachmentDto } from '@/hooks/useBoards'
+import type { BoardDto, BoardColumn, BoardCard, BoardComment, CardAttachmentDto, AssigneeDto } from '@/hooks/useBoards'
 
 // ── Local types ────────────────────────────────────────────────
 
 type Board = BoardDto
-type CardFormData = Pick<BoardCard, 'title' | 'text' | 'category' | 'assignedTo'>
+type CardFormData = Pick<BoardCard, 'title' | 'text' | 'category' | 'url' | 'assignees' | 'tags'>
+
+// ── Filters ────────────────────────────────────────────────────
+
+interface BoardFilters { assigneeIds: string[]; tagQuery: string }
+
+function filterCards(cards: BoardCard[], f: BoardFilters): BoardCard[] {
+  return cards.filter(card => {
+    const assigneeOk = f.assigneeIds.length === 0
+      || card.assignees.some(a => f.assigneeIds.includes(a.id))
+    const tagOk = !f.tagQuery
+      || card.tags.some(t => t.toLowerCase().includes(f.tagQuery.toLowerCase()))
+    return assigneeOk && tagOk
+  })
+}
 
 // ── Column colour palette (från KandidatPipeline) ──────────────
 
@@ -42,7 +57,39 @@ function colColor(colorIndex: number) {
 
 // ── Storage ────────────────────────────────────────────────────
 
-const ACTIVE_KEY = 'netler-boards-active'
+const ACTIVE_KEY    = 'netler-boards-active'
+const SETTINGS_KEY  = 'netler-board-card-settings'
+
+// ── Card settings ──────────────────────────────────────────────
+
+interface CardSettings {
+  showDescription: boolean
+  showTags:        boolean
+  showComments:    boolean
+}
+
+const DEFAULT_SETTINGS: CardSettings = {
+  showDescription: true,
+  showTags:        true,
+  showComments:    true,
+}
+
+function loadCardSettings(): CardSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY)
+    return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : DEFAULT_SETTINGS
+  } catch { return DEFAULT_SETTINGS }
+}
+
+// ── Category accent colours ────────────────────────────────────
+
+const CAT_ACCENTS = ['#a78bfa','#38bdf8','#fbbf24','#34d399','#fb7185','#f97316','#60a5fa']
+
+function categoryAccent(cat: string): string {
+  let h = 0
+  for (let i = 0; i < cat.length; i++) h = (h * 31 + cat.charCodeAt(i)) % CAT_ACCENTS.length
+  return CAT_ACCENTS[h]
+}
 
 // ── Helpers ────────────────────────────────────────────────────
 
@@ -50,18 +97,19 @@ function initials(name: string) {
   return name.split(' ').map(n => n[0] ?? '').join('').toUpperCase().slice(0, 2)
 }
 
+
 // ── Card Form Modal ────────────────────────────────────────────
 
-// ── Assignee dropdown ──────────────────────────────────────────
+// ── Multi-assignee dropdown ────────────────────────────────────
 
-function AssigneeDropdown({
+function MultiAssigneeDropdown({
   value,
   options,
   onChange,
 }: {
-  value: string
+  value: AssigneeDto[]
   options: { id: string; name: string }[]
-  onChange: (name: string) => void
+  onChange: (next: AssigneeDto[]) => void
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -75,16 +123,29 @@ function AssigneeDropdown({
     return () => document.removeEventListener('mousedown', handleClick)
   }, [open])
 
-  const label = value || '— Ingen —'
+  const toggle = (o: { id: string; name: string }) => {
+    const exists = value.some(a => a.id === o.id)
+    onChange(exists ? value.filter(a => a.id !== o.id) : [...value, { id: o.id, fullName: o.name }])
+  }
 
   return (
     <div ref={ref} className="relative">
+      {value.length > 0 && (
+        <div className="flex flex-wrap gap-1 mb-1.5">
+          {value.map(a => (
+            <span key={a.id} className="inline-flex items-center gap-1 text-xs bg-purple-bg text-purple-light border border-purple/20 rounded-full px-2 py-0.5">
+              {a.fullName}
+              <button type="button" onClick={() => onChange(value.filter(x => x.id !== a.id))} className="hover:text-danger transition-colors leading-none">×</button>
+            </span>
+          ))}
+        </div>
+      )}
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
-        className="field-input flex items-center justify-between gap-2 text-left"
+        className="field-input flex items-center justify-between gap-2 text-left w-full"
       >
-        <span className={value ? 'text-text-1' : 'text-text-3'}>{label}</span>
+        <span className="text-text-3 text-sm">{value.length === 0 ? '— Välj ansvariga —' : `${value.length} vald${value.length > 1 ? 'a' : ''}`}</span>
         <svg
           className={`w-4 h-4 text-text-3 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
           viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -96,31 +157,68 @@ function AssigneeDropdown({
       {open && (
         <div className="absolute z-50 mt-1 w-full bg-bg-card border border-subtle rounded-lg shadow-modal overflow-hidden">
           <div className="max-h-52 overflow-y-auto py-1">
-            <button
-              type="button"
-              onClick={() => { onChange(''); setOpen(false) }}
-              className={`w-full text-left px-3 py-2 text-sm transition-colors hover:bg-bg-hover ${!value ? 'text-text-1 font-medium' : 'text-text-3'}`}
-            >
-              — Ingen —
-            </button>
-            {options.map(o => (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => { onChange(o.name); setOpen(false) }}
-                className={`w-full text-left px-3 py-2 text-sm transition-colors hover:bg-bg-hover flex items-center justify-between gap-2 ${value === o.name ? 'text-purple-light font-medium' : 'text-text-1'}`}
-              >
-                {o.name}
-                {value === o.name && (
-                  <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                )}
-              </button>
-            ))}
+            {options.length === 0 && (
+              <p className="px-3 py-2 text-sm text-text-3">Inga administratörer hittades</p>
+            )}
+            {options.map(o => {
+              const selected = value.some(a => a.id === o.id)
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => toggle(o)}
+                  className={`w-full text-left px-3 py-2 text-sm transition-colors hover:bg-bg-hover flex items-center gap-2 ${selected ? 'text-purple-light' : 'text-text-1'}`}
+                >
+                  <span className={`w-3.5 h-3.5 shrink-0 rounded border flex items-center justify-center ${selected ? 'bg-purple border-purple' : 'border-subtle'}`}>
+                    {selected && (
+                      <svg className="w-2.5 h-2.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                    )}
+                  </span>
+                  {o.name}
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+// ── Tag input ──────────────────────────────────────────────────
+
+function TagInput({ value, onChange }: { value: string[]; onChange: (next: string[]) => void }) {
+  const [input, setInput] = useState('')
+
+  const addTag = (raw: string) => {
+    const tag = raw.trim()
+    if (tag && !value.includes(tag)) onChange([...value, tag])
+    setInput('')
+  }
+
+  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addTag(input) }
+    if (e.key === 'Backspace' && !input && value.length) onChange(value.slice(0, -1))
+  }
+
+  return (
+    <div className="field-input flex flex-wrap gap-1.5 min-h-[38px] cursor-text" onClick={e => (e.currentTarget.querySelector('input') as HTMLInputElement)?.focus()}>
+      {value.map(t => (
+        <span key={t} className="inline-flex items-center gap-1 text-xs bg-bg-hover border border-subtle rounded-full px-2 py-0.5 text-text-2">
+          {t}
+          <button type="button" onClick={() => onChange(value.filter(x => x !== t))} className="hover:text-danger transition-colors leading-none">×</button>
+        </span>
+      ))}
+      <input
+        className="flex-1 min-w-[80px] bg-transparent outline-none text-sm text-text-1 placeholder:text-text-3"
+        value={input}
+        onChange={e => setInput(e.target.value)}
+        onKeyDown={handleKey}
+        onBlur={() => input && addTag(input)}
+        placeholder={value.length ? '' : 'Lägg till tagg...'}
+      />
     </div>
   )
 }
@@ -134,11 +232,13 @@ function CardFormModal({
   onSave: (data: CardFormData) => void
   onClose: () => void
 }) {
-  const [title,      setTitle]      = useState(existing?.title      ?? '')
-  const [text,       setText]       = useState(existing?.text       ?? '')
-  const [category,   setCategory]   = useState(existing?.category   ?? '')
-  const [assignedTo, setAssignedTo] = useState(existing?.assignedTo ?? '')
-  const [err,        setErr]        = useState('')
+  const [title,     setTitle]     = useState(existing?.title    ?? '')
+  const [text,      setText]      = useState(existing?.text     ?? '')
+  const [category,  setCategory]  = useState(existing?.category ?? '')
+  const [url,       setUrl]       = useState(existing?.url      ?? '')
+  const [assignees, setAssignees] = useState<AssigneeDto[]>(existing?.assignees ?? [])
+  const [tags,      setTags]      = useState<string[]>(existing?.tags ?? [])
+  const [err,       setErr]       = useState('')
 
   const { data: employees } = useEmployees()
   const admins = (employees ?? [])
@@ -149,7 +249,7 @@ function CardFormModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim()) { setErr('Titel krävs'); return }
-    onSave({ title: title.trim(), text, category, assignedTo: assignedTo || null })
+    onSave({ title: title.trim(), text, category, url: url.trim() || null, assignees, tags })
   }
 
   return (
@@ -194,12 +294,23 @@ function CardFormModal({
           />
         </div>
         <div>
-          <label className="field-label">Tilldelad till</label>
-          <AssigneeDropdown
-            value={assignedTo}
-            options={admins}
-            onChange={setAssignedTo}
+          <label className="field-label">Länk</label>
+          <input
+            className="field-input"
+            type="url"
+            value={url}
+            onChange={e => setUrl(e.target.value)}
+            placeholder="https://linkedin.com/in/..."
           />
+        </div>
+        <div>
+          <label className="field-label">Taggar</label>
+          <TagInput value={tags} onChange={setTags} />
+          <p className="text-[10px] text-text-3 mt-1">Tryck Enter eller komma för att lägga till</p>
+        </div>
+        <div>
+          <label className="field-label">Tilldelade</label>
+          <MultiAssigneeDropdown value={assignees} options={admins} onChange={setAssignees} />
         </div>
       </form>
     </Modal>
@@ -280,6 +391,14 @@ const prefersReduced =
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
     : false
 
+function renderCommentText(text: string) {
+  return text.split(/(@[\p{L}-]+(?: [\p{L}-]+){0,2})/u).map((part, i) =>
+    /^@[\p{L}-]+(?: [\p{L}-]+){0,2}$/u.test(part)
+      ? <span key={i} className="text-purple-light font-medium">{part}</span>
+      : <span key={i}>{part}</span>
+  )
+}
+
 function CardDetailModal({
   card,
   authorName,
@@ -297,7 +416,33 @@ function CardDetailModal({
   onDelete: () => void
   onClose: () => void
 }) {
-  const [commentText, setCommentText] = useState('')
+  const [commentText,   setCommentText]   = useState('')
+  const [mentionQuery,  setMentionQuery]  = useState<string | null>(null)
+  const commentRef = useRef<HTMLTextAreaElement>(null)
+
+  const { data: employees } = useEmployees()
+  const mentionOptions = (employees ?? [])
+    .filter(e => (e.role === 'ADMIN' || e.role === 'SUPERADMIN') && e.isActive && e.profile)
+    .map(e => ({ id: e.id, name: `${e.profile!.firstName} ${e.profile!.lastName}`.trim() }))
+    .filter(e => mentionQuery === null ? false : e.name.toLowerCase().includes(mentionQuery.toLowerCase()))
+
+  const handleCommentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    const val = e.target.value
+    setCommentText(val)
+    const cursor = e.target.selectionStart ?? val.length
+    const before = val.slice(0, cursor)
+    const m = before.match(/@([\p{L}\- ]*)$/u)
+    setMentionQuery(m ? m[1] : null)
+  }
+
+  const insertMention = (name: string) => {
+    const cursor = commentRef.current?.selectionStart ?? commentText.length
+    const before = commentText.slice(0, cursor).replace(/@[\p{L}\- ]*$/u, `@${name} `)
+    const after  = commentText.slice(cursor)
+    setCommentText(before + after)
+    setMentionQuery(null)
+    setTimeout(() => { commentRef.current?.focus(); commentRef.current?.setSelectionRange(before.length, before.length) }, 0)
+  }
   const [previewAtt,  setPreviewAtt]  = useState<CardAttachmentDto | null>(null)
   const [staged,        setStaged]        = useState<File[]>([])
   const [uploading,     setUploading]     = useState(false)
@@ -399,6 +544,25 @@ function CardDetailModal({
                 <span className="inline-block text-xs font-medium bg-purple-bg text-purple-light border border-purple/20 rounded px-2 py-0.5">
                   {card.category}
                 </span>
+              </div>
+            )}
+
+            {card.url && (
+              <div>
+                <p className="field-label mb-1.5">Länk</p>
+                <a
+                  href={card.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-purple-light hover:underline break-all"
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                    <polyline points="15 3 21 3 21 9"/>
+                    <line x1="10" y1="14" x2="21" y2="3"/>
+                  </svg>
+                  {card.url}
+                </a>
               </div>
             )}
 
@@ -535,19 +699,36 @@ function CardDetailModal({
               />
             </div>
 
-            {(createdStr || card.assignedTo) && (
-              <div className="flex items-center justify-between pt-3 border-t border-subtle">
-                {createdStr && (
-                  <p className="text-[10px] text-text-3">Skapad {createdStr}</p>
-                )}
-                {card.assignedTo && (
-                  <span className="flex items-center gap-1.5 text-[10px] text-text-3 ml-auto">
-                    <div className="w-4 h-4 rounded-full bg-bg-hover border border-subtle flex items-center justify-center text-[8px] font-bold text-text-2 shrink-0">
-                      {initials(card.assignedTo)}
-                    </div>
-                    {card.assignedTo}
-                  </span>
-                )}
+            {card.tags.length > 0 && (
+              <div>
+                <p className="field-label mb-1.5">Taggar</p>
+                <div className="flex flex-wrap gap-1">
+                  {card.tags.map(t => (
+                    <span key={t} className="text-[10px] font-medium bg-bg-hover text-text-2 border border-subtle rounded-full px-2 py-0.5">{t}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {card.assignees.length > 0 && (
+              <div>
+                <p className="field-label mb-1.5">Tilldelade</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {card.assignees.map(a => (
+                    <span key={a.id} className="flex items-center gap-1.5 text-[10px] text-text-2">
+                      <div className="w-5 h-5 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[8px] font-bold text-purple-light shrink-0">
+                        {initials(a.fullName)}
+                      </div>
+                      {a.fullName}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {createdStr && (
+              <div className="pt-3 border-t border-subtle">
+                <p className="text-[10px] text-text-3">Skapad {createdStr}</p>
               </div>
             )}
           </div>
@@ -570,16 +751,35 @@ function CardDetailModal({
                 <div title={authorName} className="w-6 h-6 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[9px] font-bold text-purple-light shrink-0 mt-0.5">
                   {authorInitials}
                 </div>
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 space-y-2 relative">
                   <textarea
+                    ref={commentRef}
                     value={commentText}
-                    onChange={e => setCommentText(e.target.value)}
+                    onChange={handleCommentChange}
                     onKeyDown={e => {
+                      if (e.key === 'Escape') { setMentionQuery(null); return }
                       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleSendComment()
                     }}
-                    placeholder="Skriv en kommentar..."
+                    placeholder="Skriv en kommentar... @ för att nämna någon"
                     className="field-input text-xs min-h-[56px] resize-none w-full"
                   />
+                  {mentionQuery !== null && mentionOptions.length > 0 && (
+                    <div className="absolute z-50 left-0 right-0 bg-bg-card border border-subtle rounded-lg shadow-modal overflow-hidden">
+                      {mentionOptions.map(o => (
+                        <button
+                          key={o.id}
+                          type="button"
+                          onMouseDown={e => { e.preventDefault(); insertMention(o.name) }}
+                          className="w-full text-left px-3 py-2 text-xs text-text-1 hover:bg-bg-hover transition-colors flex items-center gap-2"
+                        >
+                          <span className="w-5 h-5 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[8px] font-bold text-purple-light shrink-0">
+                            {initials(o.name)}
+                          </span>
+                          {o.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {commentText.trim() && (
                     <Button size="sm" onClick={handleSendComment}>Skicka</Button>
                   )}
@@ -605,7 +805,7 @@ function CardDetailModal({
                           <span className="text-xs font-semibold text-text-1">{c.authorName}</span>
                           <span className="text-[10px] text-text-3">{cDate}</span>
                         </div>
-                        <p className="text-xs text-text-2 mt-0.5 leading-relaxed break-words">{c.text}</p>
+                        <p className="text-xs text-text-2 mt-0.5 leading-relaxed break-words">{renderCommentText(c.text)}</p>
                       </div>
                     </div>
                   )
@@ -715,65 +915,122 @@ function ConfirmDeleteModal({
 
 function KanbanCard({
   card,
+  settings,
   onDetail,
   onDragStart,
   isDragging,
 }: {
   card: BoardCard
+  settings: CardSettings
   onDetail: () => void
   onDragStart: (e: React.DragEvent) => void
   isDragging: boolean
 }) {
   const commentCount = (card.comments ?? []).length
+  const accent = card.category ? categoryAccent(card.category) : 'transparent'
+  const hasFooter = card.assignees.length > 0
+    || (settings.showComments && (commentCount > 0 || card.attachmentCount > 0))
 
   return (
     <div
       draggable
       onDragStart={e => { e.stopPropagation(); onDragStart(e) }}
       onClick={onDetail}
+      style={{ borderLeft: `3px solid ${accent}` }}
       className={clsx(
-        'group bg-bg border border-subtle rounded-lg p-3 space-y-1.5 cursor-pointer',
-        'hover:border-mild hover:shadow-sm transition-all select-none',
+        'group bg-bg border border-subtle rounded-lg cursor-pointer select-none overflow-hidden',
+        'hover:border-mild hover:shadow-sm transition-all',
         isDragging && 'opacity-40 scale-95'
       )}
     >
-      <p className="text-sm font-medium text-text-1 leading-snug">{card.title}</p>
+      {/* Main content */}
+      <div className="px-3 pt-3 pb-2.5 space-y-1.5">
+        {card.category && (
+          <p className="text-[9px] font-semibold uppercase tracking-wider leading-none" style={{ color: accent }}>
+            {card.category}
+          </p>
+        )}
 
-      {card.text && (
-        <p className="text-xs text-text-3 leading-relaxed line-clamp-2">{card.text}</p>
-      )}
+        <p className="text-sm font-medium text-text-1 leading-snug">{card.title}</p>
 
-      {(card.category || commentCount > 0 || card.assignedTo || card.attachmentCount > 0) && (
-        <div className="flex items-center gap-2 pt-0.5 flex-wrap">
-          {card.category && (
-            <span className="text-[10px] font-medium bg-purple-bg text-purple-light border border-purple/20 rounded px-1.5 py-0.5">
-              {card.category}
-            </span>
-          )}
-          {commentCount > 0 && (
-            <span className="text-[10px] text-text-3 flex items-center gap-1">
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-              {commentCount}
-            </span>
-          )}
-          {card.attachmentCount > 0 && (
-            <span className="text-[10px] text-text-3 flex items-center gap-1" title="Har bilagor">
-              <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-              </svg>
-              {card.attachmentCount}
-            </span>
-          )}
-          {card.assignedTo && (
-            <span className="ml-auto flex items-center gap-1 text-[10px] text-text-3">
-              <div className="w-4 h-4 rounded-full bg-bg-hover border border-subtle flex items-center justify-center text-[8px] font-bold text-text-2 shrink-0">
-                {initials(card.assignedTo)}
-              </div>
-              <span className="truncate max-w-[72px]">{card.assignedTo}</span>
-            </span>
-          )}
+        {settings.showDescription && card.text && (
+          <p className="text-xs text-text-3 leading-relaxed line-clamp-2">{card.text}</p>
+        )}
+
+        {settings.showTags && card.tags.length > 0 && (
+          <div className="flex items-center gap-1 flex-wrap pt-0.5">
+            {card.tags.slice(0, 2).map(t => (
+              <span key={t} className="text-[10px] bg-bg-hover text-text-3 border border-subtle rounded-full px-1.5 py-0.5">
+                {t}
+              </span>
+            ))}
+            {card.tags.length > 2 && (
+              <span className="text-[10px] text-text-3">+{card.tags.length - 2}</span>
+            )}
+          </div>
+        )}
+
+        {card.url && (
+          <a
+            href={card.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={e => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-[10px] text-purple-light/80 hover:text-purple-light transition-colors truncate max-w-full mt-0.5"
+          >
+            <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+              <polyline points="15 3 21 3 21 9"/>
+              <line x1="10" y1="14" x2="21" y2="3"/>
+            </svg>
+            {card.url}
+          </a>
+        )}
+      </div>
+
+      {/* Footer: assignees left, meta icons right */}
+      {hasFooter && (
+        <div className="flex items-center justify-between px-3 pb-2.5 gap-2">
+          {card.assignees.length > 0 ? (
+            <div className="flex items-center shrink-0">
+              {card.assignees.slice(0, 3).map((a, i) => (
+                <div
+                  key={a.id}
+                  title={a.fullName}
+                  style={{ marginLeft: i > 0 ? '-5px' : 0 }}
+                  className="w-5 h-5 rounded-full bg-purple-bg border-2 border-bg flex items-center justify-center text-[7px] font-bold text-purple-light"
+                >
+                  {initials(a.fullName)}
+                </div>
+              ))}
+              {card.assignees.length > 3 && (
+                <span className="text-[9px] text-text-3 ml-1.5">+{card.assignees.length - 3}</span>
+              )}
+            </div>
+          ) : <span />}
+
+          <div className="flex items-center gap-2 ml-auto">
+            {settings.showComments && (
+              <>
+                {card.attachmentCount > 0 && (
+                  <span className="text-[10px] text-text-3 flex items-center gap-0.5" title="Bilagor">
+                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                    </svg>
+                    {card.attachmentCount}
+                  </span>
+                )}
+                {commentCount > 0 && (
+                  <span className="text-[10px] text-text-3 flex items-center gap-0.5">
+                    <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                    </svg>
+                    {commentCount}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -785,6 +1042,7 @@ function KanbanCard({
 function KanbanColumn({
   column,
   colorIndex,
+  settings,
   onAddCard,
   onCardDetail,
   onDeleteColumn,
@@ -800,6 +1058,7 @@ function KanbanColumn({
 }: {
   column: BoardColumn
   colorIndex: number
+  settings: CardSettings
   onAddCard: () => void
   onCardDetail: (card: BoardCard) => void
   onDeleteColumn: () => void
@@ -947,6 +1206,7 @@ function KanbanColumn({
             <KanbanCard
               key={card.id}
               card={card}
+              settings={settings}
               onDetail={() => onCardDetail(card)}
               onDragStart={e => onCardDragStart(e, card.id)}
               isDragging={draggingCardId === card.id}
@@ -1004,6 +1264,7 @@ export function BoardsPage() {
   const { employee } = useAuth()
   const { showToast } = useToast()
   const qc = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const authorName = employee?.profile
     ? `${employee.profile.firstName} ${employee.profile.lastName}`
@@ -1026,6 +1287,7 @@ export function BoardsPage() {
       return valid ? stored! : serverBoards[0]?.id ?? ''
     })
   }, [serverBoards])
+
 
   // Mutations
   const updateBoardMut  = useUpdateBoard()
@@ -1058,6 +1320,65 @@ export function BoardsPage() {
     document.addEventListener('mousedown', handler)
     return () => document.removeEventListener('mousedown', handler)
   }, [addMenuOpen])
+
+  // Deep-link: ?card=<id> from mention email — auto-open that card
+  useEffect(() => {
+    const cardId = searchParams.get('card')
+    if (!cardId || !boards.length) return
+    for (const board of boards) {
+      for (const col of board.columns) {
+        const card = col.cards.find(c => c.id === cardId)
+        if (card) {
+          setActiveBoardId(board.id)
+          localStorage.setItem(ACTIVE_KEY, board.id)
+          setCardDetail({ columnId: col.id, card })
+          setSearchParams({}, { replace: true })
+          return
+        }
+      }
+    }
+  }, [boards, searchParams])
+
+  // Filter state
+  const [filters, setFilters] = useState<BoardFilters>({ assigneeIds: [], tagQuery: '' })
+
+  // Card display settings
+  const [settings,     setSettings]     = useState<CardSettings>(loadCardSettings)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!settingsOpen) return
+    const h = (e: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) setSettingsOpen(false)
+    }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [settingsOpen])
+
+  const toggleSetting = (key: keyof CardSettings) => {
+    setSettings(prev => {
+      const next = { ...prev, [key]: !prev[key] }
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+      return next
+    })
+  }
+
+  const { data: employees } = useEmployees()
+  const filterAdmins = (employees ?? [])
+    .filter(e => (e.role === 'ADMIN' || e.role === 'SUPERADMIN') && e.isActive && e.profile)
+    .map(e => ({ id: e.id, name: `${e.profile!.firstName} ${e.profile!.lastName}`.trim() }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'sv'))
+
+  const toggleFilterAssignee = (id: string) =>
+    setFilters(f => ({
+      ...f,
+      assigneeIds: f.assigneeIds.includes(id)
+        ? f.assigneeIds.filter(x => x !== id)
+        : [...f.assigneeIds, id],
+    }))
+
+  const hasActiveFilters = filters.assigneeIds.length > 0 || !!filters.tagQuery
 
   // Drag state
   const [cardDrag,      setCardDrag]      = useState<{ cardId: string; fromColumnId: string } | null>(null)
@@ -1163,8 +1484,9 @@ export function BoardsPage() {
 
   const addCard = (columnId: string, data: CardFormData) => {
     if (!activeBoard) return
-    const position = activeBoard.columns.find(c => c.id === columnId)?.cards.length ?? 0
-    createCardMut.mutate({ columnId, ...data, position })
+    const position   = activeBoard.columns.find(c => c.id === columnId)?.cards.length ?? 0
+    const assigneeIds = data.assignees.map(a => a.id)
+    createCardMut.mutate({ columnId, title: data.title, text: data.text, category: data.category, url: data.url, assigneeIds, tags: data.tags, position })
     setCardModal(null)
   }
 
@@ -1184,7 +1506,8 @@ export function BoardsPage() {
         ),
       }
     ))
-    updateCardMut.mutate({ columnId, cardId, ...data, position: card.position })
+    const assigneeIds = data.assignees.map(a => a.id)
+    updateCardMut.mutate({ columnId, cardId, title: data.title, text: data.text, category: data.category, url: data.url, assigneeIds, tags: data.tags, position: card.position })
     setCardModal(null)
     setCardDetail(prev =>
       prev?.card.id === cardId ? { ...prev, card: { ...prev.card, ...data } } : prev
@@ -1300,7 +1623,8 @@ export function BoardsPage() {
           }))
           updateCardMut.mutate({
             columnId: fromColumnId, cardId,
-            title: card.title, text: card.text, category: card.category, assignedTo: card.assignedTo,
+            title: card.title, text: card.text, category: card.category, url: card.url,
+            assigneeIds: card.assignees.map(a => a.id), tags: card.tags,
             position: newPosition, targetColumnId: targetColId,
           })
         }
@@ -1444,31 +1768,132 @@ export function BoardsPage() {
           ))}
         </div>
 
+        {/* Filter bar */}
+        <div className="flex items-center gap-1 shrink-0">
+          {filterAdmins.map(a => (
+            <button
+              key={a.id}
+              onClick={() => toggleFilterAssignee(a.id)}
+              className={clsx(
+                'text-[11px] px-2.5 py-1 rounded-md transition-colors whitespace-nowrap',
+                filters.assigneeIds.includes(a.id)
+                  ? 'bg-purple-bg text-purple-light'
+                  : 'text-text-3 hover:text-text-2 hover:bg-bg-hover'
+              )}
+            >
+              {a.name}
+            </button>
+          ))}
+
+          <div className="relative ml-1">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-text-3 pointer-events-none">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input
+              className="field-input pl-8 pr-7 py-1.5 text-xs w-40"
+              placeholder="Sök på tagg..."
+              value={filters.tagQuery}
+              onChange={e => setFilters(f => ({ ...f, tagQuery: e.target.value }))}
+            />
+            {filters.tagQuery && (
+              <button
+                onClick={() => setFilters(f => ({ ...f, tagQuery: '' }))}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-3 hover:text-text-1 transition-colors leading-none text-base"
+              >
+                ×
+              </button>
+            )}
+          </div>
+
+          {hasActiveFilters && (
+            <button
+              onClick={() => setFilters({ assigneeIds: [], tagQuery: '' })}
+              className="text-[11px] text-text-3 hover:text-text-1 transition-colors ml-1"
+            >
+              Rensa
+            </button>
+          )}
+
+          {/* Card settings gear */}
+          <div ref={settingsRef} className="relative ml-auto shrink-0">
+            <button
+              onClick={() => setSettingsOpen(v => !v)}
+              title="Kortinställningar"
+              className={clsx(
+                'w-7 h-7 flex items-center justify-center rounded transition-colors',
+                settingsOpen
+                  ? 'bg-bg-hover text-text-1'
+                  : 'text-text-3 hover:text-text-1 hover:bg-bg-hover'
+              )}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+
+            {settingsOpen && (
+              <div className="absolute right-0 top-9 z-50 w-52 bg-bg-card border border-subtle rounded-xl shadow-modal py-3 px-4 space-y-3">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-text-3 mb-1">Visa på kort</p>
+
+                {([ ['showDescription', 'Beskrivning'], ['showTags', 'Taggar'], ['showComments', 'Aktivitet'] ] as [keyof CardSettings, string][]).map(([key, label]) => (
+                  <label key={key} className="flex items-center justify-between gap-3 cursor-pointer group/toggle">
+                    <span className="text-sm text-text-2 group-hover/toggle:text-text-1 transition-colors select-none">{label}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={settings[key]}
+                      onClick={() => toggleSetting(key)}
+                      className={clsx(
+                        'w-8 h-[18px] rounded-full transition-colors shrink-0 relative',
+                        settings[key] ? 'bg-purple' : 'bg-bg-hover border border-subtle'
+                      )}
+                    >
+                      <span className={clsx(
+                        'absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-transform',
+                        settings[key] ? 'translate-x-[18px]' : 'translate-x-0.5'
+                      )} />
+                    </button>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Kanban board */}
         <div className="overflow-x-auto pb-4 -mx-1 px-1 flex-1" onDragEnd={handleDragEnd}>
           <div
             className="flex gap-3 h-full"
             style={{ minWidth: `${activeBoard.columns.length * 288 + activeBoard.columns.length * 12}px` }}
           >
-            {activeBoard.columns.map((column, idx) => (
-              <KanbanColumn
-                key={column.id}
-                column={column}
-                colorIndex={column.colorIndex ?? idx}
-                onAddCard={() => setCardModal({ mode: 'add', columnId: column.id })}
-                onCardDetail={card => setCardDetail({ columnId: column.id, card })}
-                onDeleteColumn={() => setDeleteTarget({ type: 'column', column })}
-                onRenameColumn={title => renameColumnAction(column.id, title)}
-                onCardDragStart={(e, cardId) => handleCardDragStart(e, cardId, column.id)}
-                onColDragStart={e => handleColDragStart(e, column.id)}
-                onDragOver={e => handleDragOver(e, column.id)}
-                onDrop={e => handleDrop(e, column.id)}
-                onDragLeave={handleDragLeave}
-                isCardDragOver={cardDragOver === column.id}
-                isColDragOver={colDragOver === column.id && colDragId !== column.id}
-                draggingCardId={cardDrag?.fromColumnId === column.id ? cardDrag.cardId : null}
-              />
-            ))}
+            {activeBoard.columns.map((column, idx) => {
+              const filteredColumn = hasActiveFilters
+                ? { ...column, cards: filterCards(column.cards, filters) }
+                : column
+
+              return (
+                <KanbanColumn
+                  key={column.id}
+                  column={filteredColumn}
+                  colorIndex={column.colorIndex ?? idx}
+                  settings={settings}
+                  onAddCard={() => setCardModal({ mode: 'add', columnId: column.id })}
+                  onCardDetail={card => setCardDetail({ columnId: column.id, card })}
+                  onDeleteColumn={() => setDeleteTarget({ type: 'column', column })}
+                  onRenameColumn={title => renameColumnAction(column.id, title)}
+                  onCardDragStart={(e, cardId) => handleCardDragStart(e, cardId, column.id)}
+                  onColDragStart={e => handleColDragStart(e, column.id)}
+                  onDragOver={e => handleDragOver(e, column.id)}
+                  onDrop={e => handleDrop(e, column.id)}
+                  onDragLeave={handleDragLeave}
+                  isCardDragOver={cardDragOver === column.id}
+                  isColDragOver={colDragOver === column.id && colDragId !== column.id}
+                  draggingCardId={cardDrag?.fromColumnId === column.id ? cardDrag.cardId : null}
+                />
+              )
+            })}
             <AddColumnButton onClick={addColumn} />
           </div>
         </div>
