@@ -33,9 +33,9 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
 
       - name: Deploy to Railway
-              if: github.event_name == 'push'
-              run: |
-                npm install -g @railway/cli
-                railway up --service intranet-netler-fe
-              env:
-                RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        if: github.event_name == 'push'
+        run: |
+          npm install -g @railway/cli
+          railway up --service intranet-netler-fe
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
