@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, NavLink } from 'react-router-dom'
 import { format } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { motion } from 'framer-motion'
@@ -10,6 +10,15 @@ import { EmptyState, Button } from '@/components/ui'
 import { InviteEmployeeModal } from '@/components/employees/InviteEmployeeModal'
 
 import type { Employee } from '@/types'
+
+function tabClass({ isActive }: { isActive: boolean }) {
+  return (
+    'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ' +
+    (isActive
+      ? 'border-text-1 text-text-1'
+      : 'border-transparent text-text-3 hover:text-text-2')
+  )
+}
 
 const prefersReduced = typeof window !== 'undefined'
   ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -66,6 +75,16 @@ export function EmployeeListPage() {
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-text-1">Anställda</h1>
           {isSuperAdmin && <Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
+        </div>
+
+        {/* Tab bar */}
+        <div className="flex gap-1 border-b border-subtle">
+          <NavLink to="/admin/employees" end className={tabClass}>
+            Anställda
+          </NavLink>
+          <NavLink to="/admin/practical-info" className={tabClass}>
+            Praktisk info
+          </NavLink>
         </div>
 
         {/* Search */}
