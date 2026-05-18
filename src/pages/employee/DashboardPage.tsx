@@ -357,22 +357,20 @@ export function DashboardPage() {
                 return (
                   <li key={event.id} className="px-4 py-3.5 hover:bg-bg-hover transition-colors flex items-start gap-3">
                     {/* Date chip */}
-                    <div className={clsx(
-                      'shrink-0 text-center w-10 rounded-xl border py-1.5',
-                      isToday ? 'bg-purple-bg border-purple/40' : 'bg-bg border-subtle'
-                    )}>
-                      <p className={clsx(
-                        'text-[9px] font-bold uppercase leading-none',
-                        isToday ? 'text-purple-light' : 'text-text-3'
-                      )}>
-                        {format(d, 'MMM', { locale: sv })}
-                      </p>
-                      <p className={clsx(
-                        'text-base font-bold leading-tight mt-0.5',
-                        isToday ? 'text-purple-light' : 'text-text-1'
-                      )}>
-                        {format(d, 'd')}
-                      </p>
+                    <div className="shrink-0 text-center w-9 rounded-md border border-purple/25 overflow-hidden">
+                      <div className="py-0.5 bg-purple">
+                        <p className="text-[8px] font-bold uppercase leading-none text-white">
+                          {format(d, 'MMM', { locale: sv })}
+                        </p>
+                      </div>
+                      <div className={clsx('py-1.5', isToday ? 'bg-purple-bg' : 'bg-bg')}>
+                        <p className={clsx(
+                          'text-sm font-bold leading-none',
+                          isToday ? 'text-purple-light' : 'text-text-1'
+                        )}>
+                          {format(d, 'd')}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="min-w-0 pt-0.5">
