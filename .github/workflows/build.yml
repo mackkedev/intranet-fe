@@ -38,7 +38,3 @@ jobs:
             VITE_FIREBASE_AUTH_DOMAIN=${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
             VITE_FIREBASE_PROJECT_ID=${{ secrets.VITE_FIREBASE_PROJECT_ID }}
             VITE_FIREBASE_APP_ID=${{ secrets.VITE_FIREBASE_APP_ID }}
-
-      - name: Deploy to Railway
-        if: github.event_name == 'push'
-        run: curl -X POST "${{ secrets.RAILWAY_TOKEN }}"
