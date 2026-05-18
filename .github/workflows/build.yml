@@ -41,4 +41,4 @@ jobs:
 
       - name: Deploy to Railway
         if: github.event_name == 'push'
-        run: curl -X POST "${{ secrets.RAILWAY_DEPLOY_HOOK }}"
+        run: curl -X POST "${{ secrets.RAILWAY_TOKEN }}"
