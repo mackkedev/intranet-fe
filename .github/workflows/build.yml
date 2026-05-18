@@ -9,6 +9,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout
@@ -38,8 +41,4 @@ jobs:
 
       - name: Deploy to Railway
         if: github.event_name == 'push'
-        run: |
-          npm install -g @railway/cli
-          railway up --image ghcr.io/${{ github.repository_owner }}/intranet-netler-fe:${{ github.sha }} --service intranet-netler-fe
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: curl -X POST "${{ secrets.RAILWAY_DEPLOY_HOOK }}"
