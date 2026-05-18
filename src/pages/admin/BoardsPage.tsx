@@ -204,7 +204,7 @@ function TagInput({ value, onChange }: { value: string[]; onChange: (next: strin
   }
 
   return (
-    <div className="field-input flex flex-wrap gap-1.5 min-h-[38px] cursor-text" onClick={e => (e.currentTarget.querySelector('input') as HTMLInputElement)?.focus()}>
+    <div className="w-full px-3 py-2 bg-bg-input border-0 rounded flex flex-wrap gap-1.5 min-h-[38px] cursor-text" onClick={e => (e.currentTarget.querySelector('input') as HTMLInputElement)?.focus()}>
       {value.map(t => (
         <span key={t} className="inline-flex items-center gap-1 text-xs bg-bg-hover border border-subtle rounded-full px-2 py-0.5 text-text-2">
           {t}
@@ -212,7 +212,7 @@ function TagInput({ value, onChange }: { value: string[]; onChange: (next: strin
         </span>
       ))}
       <input
-        className="flex-1 min-w-[80px] bg-transparent outline-none text-sm text-text-1 placeholder:text-text-3"
+        className="flex-1 min-w-[80px] bg-transparent outline-none border-0 text-sm text-text-1 placeholder:text-text-3"
         value={input}
         onChange={e => setInput(e.target.value)}
         onKeyDown={handleKey}
@@ -751,7 +751,8 @@ function CardDetailModal({
                 <div title={authorName} className="w-6 h-6 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[9px] font-bold text-purple-light shrink-0 mt-0.5">
                   {authorInitials}
                 </div>
-                <div className="flex-1 space-y-2 relative">
+                <div className="flex-1 space-y-2">
+                  <div className="relative">
                   <textarea
                     ref={commentRef}
                     value={commentText}
@@ -764,7 +765,7 @@ function CardDetailModal({
                     className="field-input text-xs min-h-[56px] resize-none w-full"
                   />
                   {mentionQuery !== null && mentionOptions.length > 0 && (
-                    <div className="absolute z-50 left-0 right-0 bg-bg-card border border-subtle rounded-lg shadow-modal overflow-hidden">
+                    <div className="absolute z-50 left-0 right-0 top-full -mt-1 bg-bg-card border border-subtle rounded-lg shadow-modal overflow-hidden">
                       {mentionOptions.map(o => (
                         <button
                           key={o.id}
@@ -780,6 +781,7 @@ function CardDetailModal({
                       ))}
                     </div>
                   )}
+                  </div>
                   {commentText.trim() && (
                     <Button size="sm" onClick={handleSendComment}>Skicka</Button>
                   )}
@@ -1851,8 +1853,8 @@ export function BoardsPage() {
                       )}
                     >
                       <span className={clsx(
-                        'absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-transform',
-                        settings[key] ? 'translate-x-[18px]' : 'translate-x-0.5'
+                        'absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-all',
+                        settings[key] ? 'right-0.5' : 'left-0.5'
                       )} />
                     </button>
                   </label>
