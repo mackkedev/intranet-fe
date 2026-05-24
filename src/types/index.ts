@@ -99,6 +99,9 @@ export interface VacationDto {
   reviewedBy:       string | null
   reviewedAt:       string | null
   createdAt:        string
+  usedDays:         number
+  remainingDays:    number
+  totalDays:        number
 }
 
 export interface VacationSummaryDto {
@@ -116,6 +119,24 @@ export interface SubmitVacationRequest {
 export interface ReviewVacationRequest {
   approved:        boolean
   rejectionReason?: string | null
+}
+
+// ── Notes ─────────────────────────────────────────────────────
+export interface NoteDto {
+  id:                 string
+  content:            string
+  createdAt:          string
+  createdByName:      string
+  createdByAvatarUrl: string | null
+  taggedEmployeeId:   string | null
+  taggedEmployeeName: string | null
+}
+
+export interface CreateNoteRequest {
+  entityType:        'CLIENT' | 'EMPLOYEE'
+  entityId:          string
+  content:           string
+  taggedEmployeeId?: string | null
 }
 
 // ── Skills ────────────────────────────────────────────────────

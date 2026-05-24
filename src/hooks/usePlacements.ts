@@ -35,3 +35,15 @@ export function useEndAssignment() {
     },
   })
 }
+
+export function useUpdateHourlyRate() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, hourlyRate }: { id: string; hourlyRate: number }) =>
+      api.patch<ApiResponse<unknown>>(`/api/assignments/${id}/hourly-rate`, hourlyRate)
+         .then(r => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['placements'] })
+    },
+  })
+}

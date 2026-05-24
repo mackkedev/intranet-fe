@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { useEvents } from '@/hooks/useEvents'
@@ -329,9 +329,17 @@ function MobileEventList({ events, onSelect }: { events: EventDto[]; onSelect: (
 // ── Page ───────────────────────────────────────────────────────
 
 export function EventsPage() {
-  const navigate    = useNavigate()
-  const { isAdmin } = useAuth()
-  const [currentMonth, setCurrentMonth]   = useState(new Date(today.getFullYear(), today.getMonth(), 1))
+  const navigate       = useNavigate()
+  const { isAdmin }    = useAuth()
+  const [searchParams] = useSearchParams()
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const m = searchParams.get('month')
+    if (m && /^\d{4}-\d{2}$/.test(m)) {
+      const [year, month] = m.split('-').map(Number)
+      return new Date(year, month - 1, 1)
+    }
+    return new Date(today.getFullYear(), today.getMonth(), 1)
+  })
   const [selectedEvent, setSelectedEvent] = useState<EventDto | null>(null)
   const [deleteTarget, setDeleteTarget]   = useState<string | null>(null)
   const [attendingOnly, setAttendingOnly] = useState(false)
