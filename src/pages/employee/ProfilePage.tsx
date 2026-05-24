@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { format } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { useQueryClient } from '@tanstack/react-query'
@@ -23,6 +23,7 @@ import { EditProfileModal } from '@/components/employees/EditProfileModal'
 import { AddEducationModal } from '@/components/employees/AddEducationModal'
 import { HardwareSection } from '@/components/employees/HardwareSection'
 import api from '@/lib/api'
+import { useSkills, useEmployeeSkills, useAddEmployeeSkills } from '@/hooks/useSkills'
 import type { Education, BenefitDto, EmployeeProfile } from '@/types'
 
 // ── Constants ──────────────────────────────────────────────────
@@ -65,7 +66,7 @@ function InfoChip({ icon, value }: { icon: React.ReactNode; value: string }) {
 
 // ── Inline profile field ───────────────────────────────────────
 
-type ProfileFieldKey = 'firstName' | 'lastName' | 'phone' | 'address'
+type ProfileFieldKey = 'firstName' | 'lastName' | 'phone' | 'address' | 'emergencyContact'
 
 function InlineProfileField({ label, value, fieldKey, masked }: {
   label:     string
@@ -304,6 +305,117 @@ function DocumentRow({ name, fileData, isLoading, isPending, isAdmin, onUpload }
   )
 }
 
+// ── Skills section ─────────────────────────────────────────────
+
+function SkillsSection({ employeeId }: { employeeId: string }) {
+  const { data: catalog = [] }       = useSkills()
+  const { data: mySkills = [] }      = useEmployeeSkills(employeeId)
+  const addSkills                    = useAddEmployeeSkills(employeeId)
+
+  const [input,       setInput]      = useState('')
+  const [open,        setOpen]       = useState(false)
+  const [highlighted, setHighlighted] = useState(0)
+  const inputRef                     = useRef<HTMLInputElement>(null)
+  const dropdownRef                  = useRef<HTMLDivElement>(null)
+
+  const existing = new Set(mySkills.map(s => s.name.toLowerCase()))
+
+  const suggestions = catalog
+    .filter(s => s.name.toLowerCase().includes(input.trim().toLowerCase()) && !existing.has(s.name.toLowerCase()))
+    .slice(0, 8)
+
+  const inputNorm = input.trim().toLowerCase()
+  const canCreateNew = inputNorm.length > 1 && !catalog.some(s => s.name.toLowerCase() === inputNorm)
+
+  useEffect(() => { setHighlighted(0) }, [input])
+
+  useEffect(() => {
+    if (!open) return
+    const handler = (e: MouseEvent) => {
+      if (
+        dropdownRef.current && !dropdownRef.current.contains(e.target as Node) &&
+        inputRef.current   && !inputRef.current.contains(e.target as Node)
+      ) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [open])
+
+  function add(name: string) {
+    if (!name.trim() || existing.has(name.trim().toLowerCase())) return
+    addSkills.mutate([name.trim()], { onSuccess: () => { setInput(''); setOpen(false) } })
+  }
+
+  const options = canCreateNew
+    ? [...suggestions, { id: '__new__', name: input.trim() }]
+    : suggestions
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (!open || !options.length) {
+      if (e.key === 'Enter') { e.preventDefault(); if (canCreateNew) add(input) }
+      return
+    }
+    if (e.key === 'ArrowDown')  { e.preventDefault(); setHighlighted(h => Math.min(h + 1, options.length - 1)) }
+    if (e.key === 'ArrowUp')    { e.preventDefault(); setHighlighted(h => Math.max(h - 1, 0)) }
+    if (e.key === 'Enter')      { e.preventDefault(); add(options[highlighted].name) }
+    if (e.key === 'Escape')     { setOpen(false) }
+  }
+
+  return (
+    <SectionCard title="Kompetenser">
+      {mySkills.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {mySkills.map(s => (
+            <span key={s.id} className="px-2.5 py-1 rounded-full bg-purple-bg border border-purple/20 text-purple-light text-[12px] font-medium">
+              {s.name}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="relative">
+        <input
+          ref={inputRef}
+          value={input}
+          onChange={e => { setInput(e.target.value); setOpen(true) }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          placeholder="Lägg till kompetens…"
+          className="field-input text-[13px] w-full"
+          disabled={addSkills.isPending}
+        />
+
+        {open && input.trim().length > 0 && options.length > 0 && (
+          <div
+            ref={dropdownRef}
+            className="absolute z-50 mt-1 w-full bg-bg-card border border-mild rounded-xl shadow-modal py-1 max-h-56 overflow-y-auto"
+          >
+            {options.map((opt, i) => (
+              <button
+                key={opt.id}
+                type="button"
+                onMouseDown={e => { e.preventDefault(); add(opt.name) }}
+                onMouseEnter={() => setHighlighted(i)}
+                className={clsx(
+                  'w-full text-left px-3 py-2 text-[13px] transition-colors flex items-center gap-2',
+                  i === highlighted ? 'bg-bg-hover text-text-1' : 'text-text-2'
+                )}
+              >
+                {opt.id === '__new__' ? (
+                  <>
+                    <span className="text-purple-light text-[11px] font-medium shrink-0">Lägg till</span>
+                    <span className="font-medium">{opt.name}</span>
+                  </>
+                ) : opt.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </SectionCard>
+  )
+}
+
 // ── Page ───────────────────────────────────────────────────────
 
 export function ProfilePage() {
@@ -478,9 +590,10 @@ export function ProfilePage() {
               <InlineProfileField label="Förnamn"      value={p?.firstName}        fieldKey="firstName" />
               <InlineProfileField label="Efternamn"    value={p?.lastName}         fieldKey="lastName" />
               <InlineProfileField label="E-post"       value={employee.email} />
-              <InlineProfileField label="Telefon"      value={p?.phone}            fieldKey="phone" />
-              <InlineProfileField label="Personnummer" value={p?.birthDate ?? null} masked />
-              <InlineProfileField label="Adress"       value={p?.address}          fieldKey="address" />
+              <InlineProfileField label="Telefon"      value={p?.phone}                    fieldKey="phone" />
+              <InlineProfileField label="Personnummer" value={p?.birthDate ?? null}         masked />
+              <InlineProfileField label="Adress"       value={p?.address}                  fieldKey="address" />
+              <InlineProfileField label="Nödkontakt"   value={p?.emergencyContact ?? null} fieldKey="emergencyContact" />
             </div>
           </SectionCard>
         </motion.div>
@@ -596,6 +709,11 @@ export function ProfilePage() {
               </div>
             )}
           </SectionCard>
+        </motion.div>
+
+        {/* ── Kompetenser ──────────────────────────────────────── */}
+        <motion.div variants={fadeUp}>
+          <SkillsSection employeeId={employee.id} />
         </motion.div>
 
         {/* ── Hardware ─────────────────────────────────────────── */}

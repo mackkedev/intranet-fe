@@ -1,15 +1,16 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useClient } from '@/hooks/useClients'
-import { usePlacements, useCreateAssignment } from '@/hooks/usePlacements'
+import { usePlacements, useCreateAssignment, useUpdateHourlyRate } from '@/hooks/usePlacements'
 import { useEmployees } from '@/hooks/useEmployees'
+import { useNotes, useCreateNote } from '@/hooks/useNotes'
 import { useToast } from '@/components/ui/Toast'
 import { Avatar } from '@/components/ui/Avatar'
-import { Card, Spinner, EmptyState, Button } from '@/components/ui'
+import { Spinner, EmptyState, Button } from '@/components/ui'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { EditClientModal } from '@/components/crm/EditClientModal'
-import { SWEDISH_MONTHS } from '@/lib/dateUtils'
-import type { ClientDto, AssignmentDto } from '@/types'
+import { SWEDISH_MONTHS, formatSwedishDate } from '@/lib/dateUtils'
+import type { ClientDto, AssignmentDto, NoteDto } from '@/types'
 
 // ── Helpers ────────────────────────────────────────────────────
 
@@ -27,12 +28,6 @@ function svMonthYear(dateStr: string): string {
 function fmtRate(rate: number | null): string | null {
   if (rate == null) return null
   return rate.toLocaleString('sv-SE') + ' kr/h'
-}
-
-function statusLabel(status: ClientDto['status']): string {
-  if (status === 'ACTIVE')   return 'Aktiv'
-  if (status === 'PROSPECT') return 'Prospekt'
-  return 'Inaktiv'
 }
 
 // ── Sub-components ─────────────────────────────────────────────
@@ -65,9 +60,34 @@ function InfoRow({ label, value }: { label: string; value: string | null | undef
   )
 }
 
-function ConsultantRow({ a, showRate = true }: { a: AssignmentDto; showRate?: boolean }) {
+function ConsultantRow({ a, dimmed = false, showRate = true, editable = false }: {
+  a:         AssignmentDto
+  dimmed?:   boolean
+  showRate?: boolean
+  editable?: boolean
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft,   setDraft]   = useState('')
+  const inputRef              = useRef<HTMLInputElement>(null)
+  const updateRate            = useUpdateHourlyRate()
+
+  function startEdit() {
+    setDraft(String(a.hourlyRate ?? ''))
+    setEditing(true)
+    setTimeout(() => inputRef.current?.select(), 0)
+  }
+
+  function save() {
+    const val = Number(draft)
+    if (!draft || isNaN(val) || val <= 0) { setEditing(false); return }
+    updateRate.mutate(
+      { id: a.id, hourlyRate: val },
+      { onSuccess: () => setEditing(false) }
+    )
+  }
+
   return (
-    <li className="flex items-start justify-between gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
+    <li className={`flex items-start justify-between gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0 ${dimmed ? 'opacity-60' : ''}`}>
       <div className="flex items-start gap-2.5 min-w-0">
         <Avatar name={a.fullName} avatarUrl={a.avatarUrl} size="sm" />
         <div className="min-w-0">
@@ -84,35 +104,105 @@ function ConsultantRow({ a, showRate = true }: { a: AssignmentDto; showRate?: bo
         {a.status === 'ACTIVE'      && <span className="badge-active">Aktiv</span>}
         {a.status === 'ENDING_SOON' && <EndingBadge endDate={a.endDate} />}
         {a.status === 'ENDED'       && <span className="badge-ended">Avslutad</span>}
-        {showRate && a.hourlyRate != null && (
-          <span className="text-[11px] font-medium text-purple-light tabular-nums">
-            {fmtRate(a.hourlyRate)}
-          </span>
+        {showRate && (
+          editing ? (
+            <div className="flex items-center gap-1">
+              <input
+                ref={inputRef}
+                type="text"
+                inputMode="numeric"
+                value={draft}
+                onChange={e => setDraft(e.target.value.replace(/\D/g, ''))}
+                onKeyDown={e => {
+                  if (e.key === 'Enter')  save()
+                  if (e.key === 'Escape') setEditing(false)
+                }}
+                className="w-20 text-xs px-1.5 py-0.5 rounded bg-bg-hover border border-subtle text-text-1 tabular-nums focus:outline-none focus:border-purple"
+              />
+              <button
+                onClick={save}
+                disabled={updateRate.isPending}
+                className="text-success hover:opacity-70 text-xs leading-none"
+                aria-label="Spara"
+              >✓</button>
+              <button
+                onClick={() => setEditing(false)}
+                className="text-text-3 hover:text-text-1 text-xs leading-none"
+                aria-label="Avbryt"
+              >✕</button>
+            </div>
+          ) : (
+            editable ? (
+              <button
+                onClick={startEdit}
+                className="text-[11px] font-medium text-purple-light tabular-nums hover:underline"
+                title="Klicka för att ändra timpris"
+              >
+                {a.hourlyRate != null ? fmtRate(a.hourlyRate) : '+ Lägg till timpris'}
+              </button>
+            ) : a.hourlyRate != null ? (
+              <span className="text-[11px] font-medium text-purple-light tabular-nums">
+                {fmtRate(a.hourlyRate)}
+              </span>
+            ) : null
+          )
         )}
       </div>
     </li>
   )
 }
 
+// ── Note timeline item ─────────────────────────────────────────
+
+function NoteItem({ note }: { note: NoteDto }) {
+  return (
+    <div className="flex gap-3 py-4 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
+      <Avatar name={note.createdByName} avatarUrl={note.createdByAvatarUrl} size="sm" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 flex-wrap mb-1">
+          <span className="text-sm font-medium text-text-1">{note.createdByName}</span>
+          {note.taggedEmployeeName && (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple/15 text-purple-light">
+              {note.taggedEmployeeName}
+            </span>
+          )}
+          <span className="text-xs text-text-3 ml-auto">{formatSwedishDate(note.createdAt)}</span>
+        </div>
+        <p className="text-sm text-text-2 whitespace-pre-wrap">{note.content}</p>
+      </div>
+    </div>
+  )
+}
+
 // ── Page ───────────────────────────────────────────────────────
 
+type Tab = 'consultants' | 'notes'
+
 export function CrmDetailPage() {
-  const { id }    = useParams<{ id: string }>()
-  const navigate  = useNavigate()
+  const { id }        = useParams<{ id: string }>()
+  const navigate      = useNavigate()
   const { showToast } = useToast()
 
-  const [editing,          setEditing]          = useState(false)
+  const [tab,              setTab]             = useState<Tab>('consultants')
+  const [editing,          setEditing]         = useState(false)
   const [addingConsultant, setAddingConsultant] = useState(false)
-  const [empId,            setEmpId]            = useState('')
-  const [projectName,      setProjectName]      = useState('')
-  const [startDate,        setStartDate]        = useState('')
-  const [hourlyRate,       setHourlyRate]       = useState('')
-  const [formError,        setFormError]        = useState<string | null>(null)
+  const [empId,            setEmpId]           = useState('')
+  const [projectName,      setProjectName]     = useState('')
+  const [startDate,        setStartDate]       = useState('')
+  const [hourlyRate,       setHourlyRate]      = useState('')
+  const [formError,        setFormError]       = useState<string | null>(null)
+
+  // Notes state
+  const [noteContent,        setNoteContent]       = useState('')
+  const [noteTaggedId,       setNoteTaggedId]      = useState('')
+  const [noteFilter,         setNoteFilter]        = useState('all')
 
   const { data: client,     isLoading: clientLoading, error } = useClient(id ?? '')
   const { data: placements, isLoading: placementsLoading }    = usePlacements()
-  const { data: employees = [] } = useEmployees()
+  const { data: employees = [] }                              = useEmployees()
+  const { data: notes = [],  isLoading: notesLoading }        = useNotes('CLIENT', id ?? '')
   const createAssignment = useCreateAssignment()
+  const createNote       = useCreateNote('CLIENT', id ?? '')
 
   const clientGroup = placements?.clientGroups.find(g => g.clientId === id)
 
@@ -128,6 +218,21 @@ export function CrmDetailPage() {
 
   const totalMonthlyRate = activeConsultants
     .reduce((sum, a) => sum + (a.hourlyRate ?? 0) * 8 * 21, 0)
+
+  // Unique tagged consultants in notes (for filter pills)
+  const taggedInNotes = Array.from(
+    new Map(
+      notes
+        .filter(n => n.taggedEmployeeId && n.taggedEmployeeName)
+        .map(n => [n.taggedEmployeeId!, n.taggedEmployeeName!])
+    ).entries()
+  )
+
+  const filteredNotes = notes.filter(n => {
+    if (noteFilter === 'all')     return true
+    if (noteFilter === 'general') return !n.taggedEmployeeId
+    return n.taggedEmployeeId === noteFilter
+  })
 
   function openAdd() {
     setEmpId(''); setProjectName(''); setStartDate(''); setHourlyRate(''); setFormError(null)
@@ -146,6 +251,26 @@ export function CrmDetailPage() {
       {
         onSuccess: () => { showToast('Konsult tillagd', 'success'); setAddingConsultant(false) },
         onError:   () => setFormError('Det gick inte att lägga till konsulten. Försök igen.'),
+      }
+    )
+  }
+
+  function submitNote() {
+    if (!noteContent.trim() || !id) return
+    createNote.mutate(
+      {
+        entityType:       'CLIENT',
+        entityId:         id,
+        content:          noteContent.trim(),
+        taggedEmployeeId: noteTaggedId || null,
+      },
+      {
+        onSuccess: () => {
+          setNoteContent('')
+          setNoteTaggedId('')
+          showToast('Anteckning sparad', 'success')
+        },
+        onError: () => showToast('Kunde inte spara anteckning', 'error'),
       }
     )
   }
@@ -180,116 +305,203 @@ export function CrmDetailPage() {
           <Button variant="secondary" onClick={() => setEditing(true)}>Redigera</Button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-6">
+        {/* Client info — horizontal grid */}
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-5 pb-6 border-b border-subtle">
+          <InfoRow label="Kontakt"   value={client.contactName} />
+          <InfoRow label="E-post"    value={client.contactEmail} />
+          <InfoRow label="Telefon"   value={client.phone} />
+          <InfoRow label="Orgnummer" value={client.orgNumber} />
+          <InfoRow label="Tillagd"   value={svMonthYear(client.createdAt)} />
+        </div>
 
-          {/* Left — client details */}
-          <Card>
-            <p className="section-label mb-4">Kunduppgifter</p>
-            <div className="space-y-4">
-              <InfoRow label="Kontaktnamn"    value={client.contactName} />
-              <InfoRow label="Kontakt-e-post" value={client.contactEmail} />
-              <InfoRow label="Telefon"        value={client.phone} />
-              <InfoRow label="Orgnummer"      value={client.orgNumber} />
-              <InfoRow label="Status"         value={statusLabel(client.status)} />
-              <InfoRow label="Tillagd"        value={svMonthYear(client.createdAt)} />
-            </div>
-          </Card>
+        {/* Tabs */}
+        <div className="flex gap-1 border-b border-subtle -mb-2">
+          {(['consultants', 'notes'] as const).map(t => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className={[
+                'px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors',
+                tab === t
+                  ? 'border-purple text-purple-light'
+                  : 'border-transparent text-text-3 hover:text-text-1',
+              ].join(' ')}
+            >
+              {t === 'consultants' ? 'Konsulter' : 'Anteckningar'}
+            </button>
+          ))}
+        </div>
 
-          {/* Right */}
-          <div className="space-y-4">
+        {/* ── Consultants tab ── */}
+        {tab === 'consultants' && (
+          <div className="space-y-1 pt-2">
 
-            {/* Active consultants */}
-            <Card>
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <p className="section-label">Aktiva konsulter</p>
-                  {totalMonthlyRate > 0 && (
-                    <p className="text-[11px] text-purple-light mt-0.5">
-                      ~{totalMonthlyRate.toLocaleString('sv-SE')} kr/mån estimerat
-                    </p>
-                  )}
-                </div>
-                {!addingConsultant && (
-                  <Button variant="secondary" size="sm" onClick={openAdd}>Lägg till</Button>
+            {/* Active consultants header */}
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <p className="section-label">Aktiva konsulter</p>
+                {totalMonthlyRate > 0 && (
+                  <p className="text-[11px] text-purple-light mt-0.5">
+                    ~{totalMonthlyRate.toLocaleString('sv-SE')} kr/mån estimerat
+                  </p>
                 )}
               </div>
-
-              {placementsLoading ? (
-                <div className="flex justify-center py-8"><Spinner /></div>
-              ) : !activeConsultants.length && !addingConsultant ? (
-                <EmptyState title="Inga aktiva konsulter" />
-              ) : (
-                <ul>
-                  {activeConsultants.map(a => (
-                    <ConsultantRow key={a.id} a={a} />
-                  ))}
-                </ul>
+              {!addingConsultant && (
+                <Button variant="secondary" size="sm" onClick={openAdd}>Lägg till</Button>
               )}
+            </div>
 
-              {/* Add consultant form */}
-              {addingConsultant && (
-                <div className="border-t border-subtle mt-4 pt-4 space-y-3">
-                  <div>
-                    <label className="field-label">Konsult</label>
-                    <select value={empId} onChange={e => setEmpId(e.target.value)} className="field-input">
-                      <option value="">Välj konsult...</option>
-                      {employees.filter(e => e.isActive).map(e => (
-                        <option key={e.id} value={e.id}>
-                          {e.profile ? `${e.profile.firstName} ${e.profile.lastName}` : e.email}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="field-label">Projektnamn</label>
-                    <input
-                      value={projectName}
-                      onChange={e => setProjectName(e.target.value)}
-                      placeholder="t.ex. Backend-utveckling"
-                      className="field-input"
-                    />
-                  </div>
-                  <div>
-                    <label className="field-label">Startdatum</label>
-                    <DatePicker
-                      value={startDate}
-                      onChange={v => setStartDate(v)}
-                    />
-                  </div>
-                  <div>
-                    <label className="field-label">Timpris (kr/h)</label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="50"
-                      value={hourlyRate}
-                      onChange={e => setHourlyRate(e.target.value)}
-                      placeholder="t.ex. 1200"
-                      className="field-input"
-                    />
-                  </div>
-                  {formError && <p className="text-xs text-danger">{formError}</p>}
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={submitAdd} loading={createAssignment.isPending}>Spara</Button>
-                    <Button size="sm" variant="secondary" onClick={() => setAddingConsultant(false)}>Avbryt</Button>
-                  </div>
+            {placementsLoading ? (
+              <div className="flex justify-center py-8"><Spinner /></div>
+            ) : !activeConsultants.length && !addingConsultant ? (
+              <EmptyState title="Inga aktiva konsulter" />
+            ) : (
+              <ul>
+                {activeConsultants.map(a => (
+                  <ConsultantRow key={a.id} a={a} editable />
+                ))}
+              </ul>
+            )}
+
+            {/* Add consultant form */}
+            {addingConsultant && (
+              <div className="border-t border-subtle mt-4 pt-4 space-y-3">
+                <div>
+                  <label className="field-label">Konsult</label>
+                  <select value={empId} onChange={e => setEmpId(e.target.value)} className="field-input">
+                    <option value="">Välj konsult...</option>
+                    {employees.filter(e => e.isActive).map(e => (
+                      <option key={e.id} value={e.id}>
+                        {e.profile ? `${e.profile.firstName} ${e.profile.lastName}` : e.email}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              )}
-            </Card>
+                <div>
+                  <label className="field-label">Projektnamn</label>
+                  <input
+                    value={projectName}
+                    onChange={e => setProjectName(e.target.value)}
+                    placeholder="t.ex. Backend-utveckling"
+                    className="field-input"
+                  />
+                </div>
+                <div>
+                  <label className="field-label">Startdatum</label>
+                  <DatePicker value={startDate} onChange={v => setStartDate(v)} />
+                </div>
+                <div>
+                  <label className="field-label">Timpris (kr/h)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="50"
+                    value={hourlyRate}
+                    onChange={e => setHourlyRate(e.target.value)}
+                    placeholder="t.ex. 1200"
+                    className="field-input"
+                  />
+                </div>
+                {formError && <p className="text-xs text-danger">{formError}</p>}
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={submitAdd} loading={createAssignment.isPending}>Spara</Button>
+                  <Button size="sm" variant="secondary" onClick={() => setAddingConsultant(false)}>Avbryt</Button>
+                </div>
+              </div>
+            )}
 
             {/* Previous consultants */}
             {!placementsLoading && pastConsultants.length > 0 && (
-              <Card>
-                <p className="section-label mb-4">Tidigare konsulter</p>
+              <>
+                <div className="pt-6 pb-1">
+                  <p className="section-label">Tidigare konsulter</p>
+                </div>
                 <ul>
                   {pastConsultants.map(a => (
-                    <ConsultantRow key={a.id} a={a} showRate={false} />
+                    <ConsultantRow key={a.id} a={a} dimmed showRate={false} />
                   ))}
                 </ul>
-              </Card>
+              </>
             )}
           </div>
-        </div>
+        )}
+
+        {/* ── Notes tab ── */}
+        {tab === 'notes' && (
+          <div className="space-y-5 pt-2">
+
+            {/* Compose */}
+            <div className="space-y-3">
+              <textarea
+                value={noteContent}
+                onChange={e => setNoteContent(e.target.value)}
+                placeholder="Skriv en anteckning..."
+                rows={3}
+                className="field-input resize-none w-full"
+              />
+              <div className="flex items-center gap-3">
+                <select
+                  value={noteTaggedId}
+                  onChange={e => setNoteTaggedId(e.target.value)}
+                  className="field-input flex-1 max-w-[220px]"
+                >
+                  <option value="">Tagga konsult (valfritt)</option>
+                  {activeConsultants.map(a => (
+                    <option key={a.id} value={a.employeeId}>{a.fullName}</option>
+                  ))}
+                </select>
+                <Button
+                  size="sm"
+                  onClick={submitNote}
+                  loading={createNote.isPending}
+                  disabled={!noteContent.trim()}
+                >
+                  Spara
+                </Button>
+              </div>
+            </div>
+
+            {/* Filter pills */}
+            {notes.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap">
+                {([['all', 'Alla'], ['general', 'Generella']] as const).map(([val, label]) => (
+                  <button
+                    key={val}
+                    onClick={() => setNoteFilter(val)}
+                    className={['pill transition-colors', noteFilter === val ? 'pill-active' : ''].join(' ')}
+                  >
+                    {label}
+                  </button>
+                ))}
+                {taggedInNotes.map(([empId, empName]) => (
+                  <button
+                    key={empId}
+                    onClick={() => setNoteFilter(empId)}
+                    className={['pill transition-colors', noteFilter === empId ? 'pill-active' : ''].join(' ')}
+                  >
+                    {empName}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Timeline */}
+            {notesLoading ? (
+              <div className="flex justify-center py-8"><Spinner /></div>
+            ) : !filteredNotes.length ? (
+              <EmptyState
+                title="Inga anteckningar"
+                description={noteFilter === 'all' ? 'Skriv den första anteckningen ovan.' : undefined}
+              />
+            ) : (
+              <div>
+                {filteredNotes.map(note => (
+                  <NoteItem key={note.id} note={note} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {editing && <EditClientModal client={client} onClose={() => setEditing(false)} />}

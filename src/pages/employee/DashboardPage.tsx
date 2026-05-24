@@ -363,11 +363,8 @@ export function DashboardPage() {
                           {format(d, 'MMM', { locale: sv })}
                         </p>
                       </div>
-                      <div className={clsx('py-1.5', isToday ? 'bg-purple-bg' : 'bg-bg')}>
-                        <p className={clsx(
-                          'text-sm font-bold leading-none',
-                          isToday ? 'text-purple-light' : 'text-text-1'
-                        )}>
+                      <div className="py-1.5 bg-bg">
+                        <p className="text-sm font-bold leading-none text-text-1">
                           {format(d, 'd')}
                         </p>
                       </div>

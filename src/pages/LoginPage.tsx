@@ -98,7 +98,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm relative">
         {/* Logo */}
         <div className="text-center mb-4">
-          <p className="text-6xl font-bold text-white tracking-tight leading-none">NETLER</p>
+          <p className="text-6xl font-bold text-purple-light tracking-tight leading-none">NETLER</p>
           <h1 className="text-3xl font-semibold text-text-1 mt-2">
             intra<span className="text-purple-light">nät</span>
           </h1>
