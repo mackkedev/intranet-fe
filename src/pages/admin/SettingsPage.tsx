@@ -6,7 +6,7 @@ import { sv } from 'date-fns/locale'
 import clsx from 'clsx'
 import { Button, Spinner, Modal } from '@/components/ui'
 import { useToast } from '@/components/ui/Toast'
-import { useFortnoxStatus, useFortnoxAuthUrl } from '@/hooks/useFortnox'
+import { useFortnoxStatus, useFortnoxAuthUrl, useFortnoxDisconnect } from '@/hooks/useFortnox'
 import { useEmployees, useUpdateEmployeeRole, useSetEmployeeActive } from '@/hooks/useEmployees'
 import { useAllEmployeeFeatures, useUpdateEmployeeFeatures } from '@/hooks/useFeatures'
 import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '@/hooks/useCategories'
@@ -451,15 +451,17 @@ export function SettingsPage() {
   const { showToast } = useToast()
   const { employee, isSuperAdmin, isAdmin } = useAuth()
 
-  const [activeSection, setActiveSection] = useState<Section>('användare')
-  const [catTab,        setCatTab]        = useState<CatTab>('NEWS')
-  const [oauthStep,     setOauthStep]     = useState(0)
-  const [polling,       setPolling]       = useState(false)
+  const [activeSection,    setActiveSection]    = useState<Section>('användare')
+  const [catTab,           setCatTab]           = useState<CatTab>('NEWS')
+  const [oauthStep,        setOauthStep]        = useState(0)
+  const [polling,          setPolling]          = useState(false)
+  const [disconnectConfirm, setDisconnectConfirm] = useState(false)
 
   const { data: fortnox,   isLoading: fortnoxLoading } = useFortnoxStatus({ refetchInterval: polling ? 3000 : false })
   const { data: employees, isLoading: empLoading }      = useEmployees()
   const { data: allFeatures }                           = useAllEmployeeFeatures()
-  const authUrlQuery = useFortnoxAuthUrl()
+  const authUrlQuery   = useFortnoxAuthUrl()
+  const disconnectMut  = useFortnoxDisconnect()
 
   useEffect(() => {
     if (polling && fortnox?.connected) {
@@ -487,10 +489,15 @@ export function SettingsPage() {
   }, [searchParams, qc, showToast, setSearchParams])
 
   async function handleOpenFortnox() {
+    // Open a blank tab immediately (must happen synchronously in the click handler
+    // or browsers will block it as a popup). Then navigate it once we have the URL.
+    const win = window.open('about:blank', '_blank')
     const result = await authUrlQuery.refetch()
-    if (result.data) {
-      window.open(result.data, '_blank', 'noopener,noreferrer')
+    if (result.data && win) {
+      win.location.href = result.data
       setOauthStep(2); setPolling(true)
+    } else {
+      win?.close()
     }
   }
 
@@ -622,7 +629,9 @@ export function SettingsPage() {
                 fortnoxLoading ? <Spinner size="sm" /> : fortnox?.connected ? (
                   <div className="flex items-center gap-2">
                     <span className="badge-active">Ansluten</span>
-                    <Button variant="secondary" size="sm">Koppla från</Button>
+                    <Button variant="secondary" size="sm" onClick={() => setDisconnectConfirm(true)}>
+                      Koppla från
+                    </Button>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
@@ -641,6 +650,7 @@ export function SettingsPage() {
                   {fortnox.tokenExpiresAt   && (
                     <InfoRow label="Token går ut" value={formatSwedishDate(fortnox.tokenExpiresAt)} warn={isExpiringSoon(fortnox.tokenExpiresAt)} />
                   )}
+                  {fortnox.scope && <InfoRow label="Scope" value={fortnox.scope} />}
                 </div>
               )}
 
@@ -694,6 +704,28 @@ export function SettingsPage() {
                 <p className="text-[13px] text-text-3">Klicka på "Anslut Fortnox" för att starta OAuth-flödet.</p>
               )}
             </SettingsCard>
+          )}
+
+          {disconnectConfirm && (
+            <ConfirmModal
+              message="Koppla från Fortnox? Löneunderlag kan inte längre skickas automatiskt. Du kan återansluta när som helst."
+              onConfirm={() => {
+                disconnectMut.mutate(undefined, {
+                  onSuccess: () => {
+                    showToast('Fortnox frånkopplat', 'success')
+                    setDisconnectConfirm(false)
+                    setOauthStep(0)
+                    setPolling(false)
+                  },
+                  onError: () => {
+                    showToast('Något gick fel', 'error')
+                    setDisconnectConfirm(false)
+                  },
+                })
+              }}
+              onClose={() => setDisconnectConfirm(false)}
+              loading={disconnectMut.isPending}
+            />
           )}
 
           {/* Användare */}

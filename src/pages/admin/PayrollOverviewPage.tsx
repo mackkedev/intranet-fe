@@ -275,7 +275,7 @@ export function PayrollOverviewPage() {
                         </td>
                       </tr>
                       {expanded && (
-                        <tr className="bg-bg-hover">
+                        <tr className="expanded-row">
                           <td />
                           <td colSpan={5} className="px-4 py-3">
                             <div className="flex items-center gap-6 text-xs">
@@ -394,7 +394,7 @@ export function PayrollOverviewPage() {
                       </td>
                     </tr>
                     {expanded && (
-                      <tr className="bg-bg-hover">
+                      <tr className="expanded-row">
                         <td />
                         <td colSpan={5} className="px-4 py-3">
                           <div className="flex items-center gap-6 text-xs">

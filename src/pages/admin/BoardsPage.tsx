@@ -15,6 +15,7 @@ import {
   useCreateCard, useUpdateCard, useDeleteCard,
   useCreateComment,
   useCardAttachments, useUploadCardAttachment, useDeleteCardAttachment,
+  useCreateTask, useToggleTask, useDeleteTask,
 } from '@/hooks/useBoards'
 import { useEmployees } from '@/hooks/useEmployees'
 import type { BoardDto, BoardColumn, BoardCard, BoardComment, CardAttachmentDto, AssigneeDto } from '@/hooks/useBoards'
@@ -83,7 +84,15 @@ function loadCardSettings(): CardSettings {
 
 // ── Category accent colours ────────────────────────────────────
 
-const CAT_ACCENTS = ['#a78bfa','#38bdf8','#fbbf24','#34d399','#fb7185','#f97316','#60a5fa']
+const CAT_ACCENTS = [
+  'var(--entry-accent-vacation)',   // purple
+  'var(--entry-accent-paternity)',  // sky blue
+  'var(--entry-accent-vab)',        // amber
+  'var(--entry-accent-normal)',     // green
+  'var(--entry-accent-sick)',       // red
+  'var(--entry-accent-permission)', // orange
+  'var(--entry-accent-parental)',   // pink
+]
 
 function categoryAccent(cat: string): string {
   let h = 0
@@ -449,6 +458,36 @@ function CardDetailModal({
   const [fileInputKey,  setFileInputKey]  = useState(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
+  const [localTasks,    setLocalTasks]    = useState(() => card.tasks ?? [])
+  const doneCount  = localTasks.filter(t => t.completed).length
+  const [addingTask,    setAddingTask]    = useState(false)
+  const [newTaskTitle,  setNewTaskTitle]  = useState('')
+  const createTaskMut = useCreateTask()
+  const toggleTaskMut = useToggleTask()
+  const deleteTaskMut = useDeleteTask()
+
+  const handleAddTask = () => {
+    const title = newTaskTitle.trim()
+    if (!title) return
+    createTaskMut.mutate({ cardId: card.id, title }, {
+      onSuccess: task => {
+        setLocalTasks(prev => [...prev, task])
+        setNewTaskTitle('')
+        setAddingTask(false)
+      },
+    })
+  }
+
+  const handleToggleTask = (taskId: string, completed: boolean) => {
+    setLocalTasks(prev => prev.map(t => t.id === taskId ? { ...t, completed } : t))
+    toggleTaskMut.mutate({ cardId: card.id, taskId, completed })
+  }
+
+  const handleDeleteTask = (taskId: string) => {
+    setLocalTasks(prev => prev.filter(t => t.id !== taskId))
+    deleteTaskMut.mutate({ cardId: card.id, taskId })
+  }
+
   const hasExisting = card.attachmentCount > 0 || false
   const { data: attachments = [], isLoading: loadingAttachments, refetch } =
     useCardAttachments(card.id, hasExisting)
@@ -699,6 +738,101 @@ function CardDetailModal({
               />
             </div>
 
+            {/* Tasks / checklist */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <p className="field-label">Uppgifter</p>
+                {localTasks.length > 0 && (
+                  <span className="text-[10px] text-text-3">{doneCount} av {localTasks.length} klara</span>
+                )}
+              </div>
+
+              {localTasks.length > 0 && (
+                <div className="h-1 rounded-full bg-bg-hover overflow-hidden mb-3">
+                  <div
+                    className="h-full bg-success rounded-full transition-all"
+                    style={{ width: `${Math.round((doneCount / localTasks.length) * 100)}%` }}
+                  />
+                </div>
+              )}
+
+              {localTasks.length > 0 && (
+                <div className="space-y-0.5 mb-2">
+                  {localTasks.map(task => (
+                    <div key={task.id} className="flex items-center gap-2 group/task py-1 rounded hover:bg-bg-hover px-1 -mx-1">
+                      <button
+                        onClick={() => handleToggleTask(task.id, !task.completed)}
+                        className={clsx(
+                          'w-4 h-4 shrink-0 rounded border transition-colors flex items-center justify-center',
+                          task.completed
+                            ? 'bg-success border-success text-white'
+                            : 'border-mild bg-transparent hover:border-success/60'
+                        )}
+                      >
+                        {task.completed && (
+                          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="20 6 9 17 4 12"/>
+                          </svg>
+                        )}
+                      </button>
+                      <span className={clsx('flex-1 text-xs', task.completed ? 'line-through text-text-3' : 'text-text-2')}>
+                        {task.title}
+                      </span>
+                      <button
+                        onClick={() => handleDeleteTask(task.id)}
+                        className="opacity-0 group-hover/task:opacity-100 p-0.5 text-text-3 hover:text-danger transition-all"
+                      >
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {addingTask ? (
+                <div className="space-y-1.5">
+                  <input
+                    autoFocus
+                    value={newTaskTitle}
+                    onChange={e => setNewTaskTitle(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') handleAddTask()
+                      if (e.key === 'Escape') { setAddingTask(false); setNewTaskTitle('') }
+                    }}
+                    placeholder="Uppgiftens titel..."
+                    className="field-input text-xs w-full"
+                  />
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={handleAddTask}
+                      disabled={!newTaskTitle.trim() || createTaskMut.isPending}
+                      className="text-xs font-medium text-success hover:opacity-70 disabled:opacity-40 transition-opacity"
+                    >
+                      {createTaskMut.isPending ? 'Sparar…' : 'Lägg till'}
+                    </button>
+                    <button
+                      onClick={() => { setAddingTask(false); setNewTaskTitle('') }}
+                      className="text-xs text-text-3 hover:text-text-1 transition-colors"
+                    >
+                      Avbryt
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setAddingTask(true)}
+                  className="flex items-center gap-1 text-xs text-text-3 hover:text-text-1 transition-colors"
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  Lägg till uppgift
+                </button>
+              )}
+            </div>
+
             {card.tags.length > 0 && (
               <div>
                 <p className="field-label mb-1.5">Taggar</p>
@@ -929,9 +1063,11 @@ function KanbanCard({
   isDragging: boolean
 }) {
   const commentCount = (card.comments ?? []).length
+  const cardTasks    = card.tasks ?? []
   const accent = card.category ? categoryAccent(card.category) : 'transparent'
   const hasFooter = card.assignees.length > 0
     || (settings.showComments && (commentCount > 0 || card.attachmentCount > 0))
+    || cardTasks.length > 0
 
   return (
     <div
@@ -1012,6 +1148,15 @@ function KanbanCard({
           ) : <span />}
 
           <div className="flex items-center gap-2 ml-auto">
+            {cardTasks.length > 0 && (
+              <span className="text-[10px] text-text-3 flex items-center gap-0.5" title="Uppgifter">
+                <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="9 11 12 14 22 4"/>
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+                </svg>
+                {cardTasks.filter(t => t.completed).length}/{cardTasks.length}
+              </span>
+            )}
             {settings.showComments && (
               <>
                 {card.attachmentCount > 0 && (

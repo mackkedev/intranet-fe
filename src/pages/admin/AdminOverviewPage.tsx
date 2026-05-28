@@ -1,12 +1,16 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import clsx from 'clsx'
+import {
+  LineChart, Line, XAxis, YAxis, Tooltip,
+  ResponsiveContainer,
+} from 'recharts'
 import { useVacationSummary } from '@/hooks/useVacations'
 import { useEmployees } from '@/hooks/useEmployees'
 import { usePlacements } from '@/hooks/usePlacements'
 import { SWEDISH_MONTHS } from '@/lib/dateUtils'
-import type { AssignmentDto, UnplacedDto } from '@/types'
+import type { AssignmentDto, PlacementViewDto, UnplacedDto } from '@/types'
 
 // ── Helpers ────────────────────────────────────────────────────
 
@@ -107,19 +111,6 @@ export function AdminOverviewPage() {
   const placementRate    = totalConsultants > 0 ? Math.round((totalPlaced / totalConsultants) * 100) : 0
   const endingSoonCount  = placements?.endingSoon ?? 0
   const pendingVacations = summary?.pending ?? 0
-
-  const endingSoonList = useMemo<AssignmentDto[]>(() =>
-    (placements?.clientGroups ?? [])
-      .flatMap(g => g.assignments)
-      .filter(a => a.status === 'ENDING_SOON')
-      .slice(0, 6),
-    [placements]
-  )
-
-  const unplacedList = useMemo<UnplacedDto[]>(() =>
-    (placements?.unplaced ?? []).slice(0, 6),
-    [placements]
-  )
 
   const recentHires = useMemo(() => {
     const cutoff = Date.now() - 30 * 86_400_000
@@ -243,74 +234,9 @@ export function AdminOverviewPage() {
         )}
       </motion.div>
 
-      {/* Unplaced + Ending soon */}
-      <motion.div variants={fadeUp} className="grid grid-cols-2 gap-4">
-
-        {/* Unplaced */}
-        <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-subtle flex items-center justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-text-3">Oplacerade</p>
-            <Link to="/admin/placements?filter=unplaced" className="text-[11px] text-purple-light hover:underline">Hantera →</Link>
-          </div>
-          <div className="px-4 py-2">
-            {placementsLoading ? (
-              <Skeleton lines={3} />
-            ) : unplacedList.length === 0 ? (
-              <p className="text-[12px] text-text-3 py-4 text-center">Alla konsulter är placerade</p>
-            ) : (
-              <ul className="divide-y divide-subtle">
-                {unplacedList.map(emp => (
-                  <li key={emp.employeeId} className="flex items-center gap-3 py-2.5">
-                    <Initials name={emp.fullName} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-medium text-text-1 truncate">{emp.fullName}</p>
-                      <p className="text-[10px] text-text-3 truncate">
-                        {emp.lastPlacedClient
-                          ? `Senast: ${emp.lastPlacedClient}`
-                          : 'Aldrig placerad'}
-                      </p>
-                    </div>
-                    {emp.lastPlacedDate && (
-                      <p className="text-[10px] text-text-3 shrink-0">{shortDate(emp.lastPlacedDate)}</p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-
-        {/* Ending soon */}
-        <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-subtle flex items-center justify-between">
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-text-3">Avslutas snart</p>
-            <Link to="/admin/placements?filter=ending" className="text-[11px] text-purple-light hover:underline">Hantera →</Link>
-          </div>
-          <div className="px-4 py-2">
-            {placementsLoading ? (
-              <Skeleton lines={3} />
-            ) : endingSoonList.length === 0 ? (
-              <p className="text-[12px] text-text-3 py-4 text-center">Inga uppdrag avslutas inom 30 dagar</p>
-            ) : (
-              <ul className="divide-y divide-subtle">
-                {endingSoonList.map(a => (
-                  <li key={a.id} className="flex items-center gap-3 py-2.5">
-                    <Initials name={a.fullName} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-medium text-text-1 truncate">{a.fullName}</p>
-                      <p className="text-[10px] text-text-3 truncate">{a.companyName}</p>
-                    </div>
-                    {a.endDate && (
-                      <span className="text-[10px] font-medium text-warning bg-warning-bg px-2 py-0.5 rounded-full shrink-0">
-                        {shortDate(a.endDate)}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
+      {/* Revenue forecast */}
+      <motion.div variants={fadeUp}>
+        <RevenueForecastCard placements={placements} />
       </motion.div>
 
       {/* Recent hires */}
@@ -345,6 +271,188 @@ export function AdminOverviewPage() {
       )}
 
     </motion.div>
+  )
+}
+
+// ── Revenue forecast ───────────────────────────────────────────
+
+type Period = '3' | '6' | '12'
+
+interface MonthData {
+  label:       string
+  revenue:     number
+  endingCount: number
+}
+
+function buildMonthlyData(placements: PlacementViewDto | undefined, months: number): MonthData[] {
+  if (!placements) return []
+  const assignments = placements.clientGroups
+    .flatMap(g => g.assignments)
+    .filter(a => a.status === 'ACTIVE' || a.status === 'ENDING_SOON')
+
+  const now = new Date()
+  return Array.from({ length: months }, (_, i) => {
+    const date       = new Date(now.getFullYear(), now.getMonth() + i, 1)
+    const monthStart = date
+    const monthEnd   = new Date(now.getFullYear(), now.getMonth() + i + 1, 0)
+
+    let revenue = 0
+    let endingCount = 0
+
+    for (const a of assignments) {
+      if (!a.hourlyRate) continue
+      if (a.endDate) {
+        const end = new Date(a.endDate + 'T00:00:00')
+        if (end < monthStart) continue
+        if (end <= monthEnd) endingCount++
+      }
+      revenue += a.hourlyRate * 8 * 21
+    }
+
+    return {
+      label: date.toLocaleDateString('sv-SE', { month: 'short' }) + ' ' + date.getFullYear(),
+      revenue,
+      endingCount,
+    }
+  })
+}
+
+function ForecastTooltip({ active, payload }: any) {
+  if (!active || !payload?.length) return null
+  const d = payload[0].payload as MonthData
+  return (
+    <div className="bg-bg-card border border-subtle rounded-lg px-3 py-2 text-xs shadow-lg">
+      <p className="font-medium text-text-1 mb-1">{d.label}</p>
+      <p className="text-success">{d.revenue.toLocaleString('sv-SE')} kr</p>
+      {d.endingCount > 0 && (
+        <p className="text-warning mt-0.5">{d.endingCount} kontrakt avslutas</p>
+      )}
+    </div>
+  )
+}
+
+function RevenueForecastCard({ placements }: { placements: PlacementViewDto | undefined }) {
+  const [period, setPeriod] = useState<Period>('3')
+  const periodNum = parseInt(period)
+
+  const monthData = useMemo(
+    () => buildMonthlyData(placements, periodNum),
+    [placements, periodNum],
+  )
+
+  const totalRevenue = monthData.reduce((s, m) => s + m.revenue, 0)
+
+  const { endingAssignments } = useMemo(() => {
+    if (!placements) return { endingAssignments: [] }
+    const now       = new Date()
+    const periodEnd = new Date(now.getFullYear(), now.getMonth() + periodNum, 0)
+    const ending = placements.clientGroups
+      .flatMap(g => g.assignments)
+      .filter(a => (a.status === 'ACTIVE' || a.status === 'ENDING_SOON') && a.endDate)
+      .filter(a => {
+        const end = new Date(a.endDate! + 'T00:00:00')
+        return end >= now && end <= periodEnd
+      })
+    return { endingAssignments: ending }
+  }, [placements, periodNum])
+
+  const totalTapp    = endingAssignments.reduce((s, a) => s + (a.hourlyRate ?? 0) * 8 * 21, 0)
+  const endingCount  = endingAssignments.length
+
+  const activeCount = useMemo(() =>
+    (placements?.clientGroups ?? [])
+      .flatMap(g => g.assignments)
+      .filter(a => a.status === 'ACTIVE' || a.status === 'ENDING_SOON')
+      .length,
+    [placements],
+  )
+
+  const fmt = (v: number) => {
+    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
+    if (v >= 1_000)     return `${Math.round(v / 1_000)}k`
+    return String(v)
+  }
+
+  return (
+    <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
+      {/* Header */}
+      <div className="px-5 py-3.5 border-b border-subtle flex items-center justify-between">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-text-3">Intäktsprognos</p>
+        <div className="flex gap-1">
+          {(['3', '6', '12'] as Period[]).map(p => (
+            <button
+              key={p}
+              onClick={() => setPeriod(p)}
+              className={clsx(
+                'px-2.5 py-1 text-xs rounded-md font-medium transition-colors',
+                period === p ? 'bg-purple-bg text-purple-light' : 'text-text-3 hover:text-text-1',
+              )}
+            >
+              {p}M
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Stat boxes */}
+      <div className="grid grid-cols-4 divide-x divide-subtle border-b border-subtle">
+        <div className="px-5 py-4">
+          <p className="text-xl font-bold text-purple-light tabular-nums">{fmt(monthData[0]?.revenue ?? 0)} kr</p>
+          <p className="text-[11px] text-text-3 mt-1">Prognos nuvarande månad</p>
+          <p className="text-[10px] text-text-3/60 mt-0.5">{new Date().toLocaleDateString('sv-SE', { month: 'long' })}</p>
+        </div>
+        <div className="px-5 py-4">
+          <p className="text-xl font-bold text-text-1 tabular-nums">{fmt(totalRevenue)} kr</p>
+          <p className="text-[11px] text-text-3 mt-1">Estimerad intäkt</p>
+          <p className="text-[10px] text-text-3/60 mt-0.5">inom {period} månader</p>
+        </div>
+        <div className="px-5 py-4">
+          <p className="text-xl font-bold text-warning tabular-nums">{fmt(totalTapp)} kr</p>
+          <p className="text-[11px] text-text-3 mt-1">Tapp inom perioden</p>
+          <p className="text-[10px] text-text-3/60 mt-0.5">{endingCount} kontrakt avslutas</p>
+        </div>
+        <div className="px-5 py-4">
+          <p className="text-xl font-bold text-success tabular-nums">{activeCount}</p>
+          <p className="text-[11px] text-text-3 mt-1">Aktiva kontrakt</p>
+          <p className="text-[10px] text-text-3/60 mt-0.5">inom perioden</p>
+        </div>
+      </div>
+
+      {/* Chart */}
+      <div className="px-4 pt-4 pb-3">
+        <ResponsiveContainer width="100%" height={200}>
+          <LineChart data={monthData} margin={{ top: 5, right: 8, left: 0, bottom: 0 }}>
+            <XAxis
+              dataKey="label"
+              tick={{ fontSize: 11, fill: '#94a3b8' }}
+              axisLine={false}
+              tickLine={false}
+            />
+            <YAxis
+              tickFormatter={fmt}
+              tick={{ fontSize: 11, fill: '#94a3b8' }}
+              axisLine={false}
+              tickLine={false}
+              width={42}
+            />
+            <Tooltip content={<ForecastTooltip />} cursor={{ stroke: '#94a3b8', strokeWidth: 1, strokeDasharray: '4 2' }} />
+            <Line
+              type="monotone"
+              dataKey="revenue"
+              stroke="#22c55e"
+              strokeWidth={2}
+              dot={(props: any) => {
+                const { cx, cy, payload, index } = props
+                if (cx == null || cy == null) return <g key={index} />
+                const color = (payload as MonthData).endingCount > 0 ? '#f59e0b' : '#22c55e'
+                return <circle key={index} cx={cx} cy={cy} r={4} fill={color} stroke={color} strokeWidth={0} />
+              }}
+              activeDot={{ r: 5, fill: '#22c55e' }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   )
 }
 

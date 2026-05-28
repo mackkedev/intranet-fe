@@ -127,7 +127,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = 'Välj dat
                     outside   && !sel && 'text-text-3',
                     !outside  && !sel && !disabled && 'text-text-1 hover:bg-bg-hover',
                     today     && !sel && 'text-purple-light',
-                    sel       && 'bg-purple-dark border border-purple text-text-1',
+                    sel       && 'bg-purple-bg border border-purple/50 text-purple-light',
                   ].filter(Boolean).join(' ')}
                 >
                   {format(day, 'd')}

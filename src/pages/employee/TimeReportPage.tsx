@@ -248,10 +248,19 @@ export function TimeReportPage() {
     return dates.size
   }, [report])
 
-  const totalWorkingDays = useMemo(
-    () => workingDaysInMonth(currentYear, currentMonth),
-    [currentYear, currentMonth]
-  )
+  const totalWorkingDays = useMemo(() => {
+    const days = new Date(currentYear, currentMonth, 0).getDate()
+    let count = 0
+    for (let d = 1; d <= days; d++) {
+      const date = new Date(currentYear, currentMonth - 1, d)
+      const dow  = date.getDay()
+      if (dow !== 0 && dow !== 6) {
+        const dateStr = isoDate(date)
+        if (!holidayMap.has(dateStr)) count++
+      }
+    }
+    return count
+  }, [currentYear, currentMonth, holidayMap])
   const progressPct = totalWorkingDays > 0
     ? Math.min(filledWorkingDays / totalWorkingDays, 1)
     : 0

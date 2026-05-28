@@ -3,6 +3,8 @@
 /* ── Theme tokens ──────────────────────────────────────────── */
 
 :root {
+  --color-bg-sunken:     #231f32;
+
   /* ── Entry accent colors (dark mode) ── */
   --entry-accent-normal:     #10b981;
   --entry-accent-internal:   #7c3aed;
@@ -86,6 +88,7 @@
   --color-bg:            #F8F7F5;
   --color-bg-card:       #FFFFFF;
   --color-bg-hover:      #E5E3EF;
+  --color-bg-sunken:     #FAFAF8;
   --color-bg-input:      #EBE8F5;
   --color-sidebar:       #F0EDF8;
   --color-text-1:        #1C1A24;
@@ -229,6 +232,14 @@
     background-position: right 10px center;
   }
 
+  /* Hide number input spinners globally */
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] { -moz-appearance: textfield; }
+
   .field-input {
     @apply w-full px-3 py-2 bg-bg-input border border-mild rounded text-sm
            text-text-1 placeholder:text-text-3
@@ -355,6 +366,29 @@
   }
   .pill-active {
     @apply border-purple/50 bg-purple-bg text-purple-light;
+  }
+
+  /* Sidebar logomark — white in both themes */
+  .sidebar-logo { color: #ffffff; }
+
+  /* Expanded sub-row in tables */
+  .expanded-row { background-color: rgba(124,58,237,0.04); }
+  [data-theme="dark"] .expanded-row { background-color: rgba(124,58,237,0.08); }
+
+  /* Profile page banner */
+  .profile-banner {
+    background: linear-gradient(135deg, #ede9fc 0%, #e8e4f5 65%, #f0edf8 100%);
+  }
+  [data-theme="dark"] .profile-banner {
+    background: linear-gradient(135deg, #2e1e4a 0%, #1a1030 65%, #221c30 100%);
+  }
+  .profile-banner-dots {
+    background-image: radial-gradient(circle, rgba(0,0,0,0.07) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  [data-theme="dark"] .profile-banner-dots {
+    background-image: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px);
+    background-size: 22px 22px;
   }
 
   /* Prose styles for RichTextEditor rendered HTML */

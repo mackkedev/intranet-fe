@@ -134,6 +134,9 @@ export function EventAdminDetailPage() {
           </p>
         ) : (
           <div className="divide-y divide-subtle">
+            {activeTab === 'going' && (
+              <GoingSummary attendees={lists.going} />
+            )}
             {lists[activeTab].map(att => (
               <AttendeeRow key={att.id} attendee={att} />
             ))}
@@ -144,12 +147,109 @@ export function EventAdminDetailPage() {
   )
 }
 
+function parseAndCount(attendees: EventAttendeeDto[], field: 'allergies' | 'dietaryPrefs'): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const a of attendees) {
+    const val = a[field]
+    if (!val) continue
+    for (const item of val.split(',').map(s => s.trim()).filter(Boolean)) {
+      counts.set(item, (counts.get(item) ?? 0) + 1)
+    }
+  }
+  return counts
+}
+
+function GoingSummary({ attendees }: { attendees: EventAttendeeDto[] }) {
+  const allergyCounts = parseAndCount(attendees, 'allergies')
+  const dietaryCounts = parseAndCount(attendees, 'dietaryPrefs')
+  const noAlcohol     = attendees.filter(a => a.drinksAlcohol === false).length
+
+  if (!allergyCounts.size && !dietaryCounts.size && !noAlcohol) return null
+
+  return (
+    <div className="border-b border-subtle">
+      {/* Header */}
+      <div className="flex items-center gap-2 px-5 py-2.5 border-b border-subtle bg-bg-card/50">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-text-3">
+          <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+          <rect x="9" y="3" width="6" height="4" rx="1"/>
+          <line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="12" y2="16"/>
+        </svg>
+        <span className="text-[11px] font-semibold text-text-3 uppercase tracking-wider">Kostöversikt</span>
+      </div>
+
+      <div className="px-5 py-3 space-y-2.5">
+        {allergyCounts.size > 0 && (
+          <div className="flex items-start gap-4">
+            <div className="flex items-center gap-1.5 w-36 shrink-0 pt-0.5">
+              <span className="text-warning"><IconAllergy /></span>
+              <span className="text-xs font-medium text-text-2">Allergier</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[...allergyCounts.entries()].map(([name, count]) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-md bg-bg-card border border-subtle border-l-2 border-l-warning/60 text-xs font-medium text-text-1"
+                >
+                  {name}
+                  {count > 1 && (
+                    <span className="flex items-center justify-center w-4 h-4 rounded-full bg-bg-hover text-[10px] font-bold text-text-3">
+                      {count}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {dietaryCounts.size > 0 && (
+          <div className="flex items-start gap-4">
+            <div className="flex items-center gap-1.5 w-36 shrink-0 pt-0.5">
+              <span className="text-text-3"><IconFork /></span>
+              <span className="text-xs font-medium text-text-2">Kostpreferenser</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[...dietaryCounts.entries()].map(([name, count]) => (
+                <span
+                  key={name}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-bg-card border border-subtle text-xs font-medium text-text-2"
+                >
+                  {name}
+                  {count > 1 && (
+                    <span className="flex items-center justify-center w-4 h-4 rounded-full bg-bg-hover text-[10px] font-bold text-text-3">
+                      {count}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {noAlcohol > 0 && (
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1.5 w-36 shrink-0">
+              <span className="text-text-3"><IconGlass /></span>
+              <span className="text-xs font-medium text-text-2">Dricker ej alkohol</span>
+            </div>
+            <span className="text-xs font-medium text-text-2">
+              {noAlcohol} person{noAlcohol > 1 ? 'er' : ''}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function AttendeeRow({ attendee }: { attendee: EventAttendeeDto }) {
   const [expanded, setExpanded] = useState(false)
   const hasInfo = !!(attendee.dietaryPrefs || attendee.allergies || attendee.drinksAlcohol != null)
+  const hasAllergy = !!attendee.allergies
 
   return (
-    <div className="border-b border-subtle last:border-b-0">
+    <div className="last:border-b-0">
       <button
         onClick={() => hasInfo && setExpanded(v => !v)}
         className={[
@@ -161,6 +261,21 @@ function AttendeeRow({ attendee }: { attendee: EventAttendeeDto }) {
         <span className="flex-1 min-w-0 text-sm font-medium text-text-1 truncate">
           {attendee.name}
         </span>
+
+        {/* Compact indicators */}
+        {!expanded && hasInfo && (
+          <div className="flex items-center gap-1.5 mr-2">
+            {hasAllergy && (
+              <span className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-warning-bg border border-warning/25 text-[10px] font-semibold text-warning">
+                <IconAllergy /> Allergi
+              </span>
+            )}
+            {attendee.dietaryPrefs && (
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-light/60" title="Kostpreferens" />
+            )}
+          </div>
+        )}
+
         {hasInfo && (
           <svg
             width="14" height="14" viewBox="0 0 24 24" fill="none"
@@ -176,63 +291,40 @@ function AttendeeRow({ attendee }: { attendee: EventAttendeeDto }) {
       </button>
 
       {expanded && hasInfo && (
-        <div className="pl-[56px] pr-5 pb-3 flex flex-wrap gap-2">
-          {attendee.dietaryPrefs && (
-            <InfoCard
-              icon={<IconFork />}
-              label="Kostpreferens"
-              value={attendee.dietaryPrefs}
-            />
-          )}
-          {attendee.allergies && (
-            <InfoCard
-              icon={<IconAllergy />}
-              label="Allergier"
-              value={attendee.allergies}
-              variant="warning"
-            />
-          )}
-          {attendee.drinksAlcohol != null && (
-            <InfoCard
-              icon={<IconGlass />}
-              label="Alkohol"
-              value={attendee.drinksAlcohol ? 'Dricker' : 'Dricker ej'}
-              variant={attendee.drinksAlcohol ? undefined : 'muted'}
-            />
-          )}
+        <div className="border-t border-subtle">
+          <div className="mx-5 my-3 rounded-lg border border-subtle overflow-hidden bg-bg-card divide-y divide-subtle">
+            {attendee.allergies && (
+              <div className="flex items-center gap-4 px-4 py-2.5">
+                <div className="flex items-center gap-1.5 w-32 shrink-0">
+                  <span className="text-warning"><IconAllergy /></span>
+                  <span className="text-xs font-medium text-text-2">Allergier</span>
+                </div>
+                <span className="text-xs font-medium text-text-1">{attendee.allergies}</span>
+              </div>
+            )}
+            {attendee.dietaryPrefs && (
+              <div className="flex items-center gap-4 px-4 py-2.5">
+                <div className="flex items-center gap-1.5 w-32 shrink-0">
+                  <span className="text-text-3"><IconFork /></span>
+                  <span className="text-xs font-medium text-text-2">Kostpreferens</span>
+                </div>
+                <span className="text-xs font-medium text-text-1">{attendee.dietaryPrefs}</span>
+              </div>
+            )}
+            {attendee.drinksAlcohol != null && (
+              <div className="flex items-center gap-4 px-4 py-2.5">
+                <div className="flex items-center gap-1.5 w-32 shrink-0">
+                  <span className="text-text-3"><IconGlass /></span>
+                  <span className="text-xs font-medium text-text-2">Alkohol</span>
+                </div>
+                <span className={`text-xs font-medium ${attendee.drinksAlcohol ? 'text-text-2' : 'text-text-3'}`}>
+                  {attendee.drinksAlcohol ? 'Dricker' : 'Dricker ej'}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
       )}
-    </div>
-  )
-}
-
-function InfoCard({
-  icon, label, value, variant,
-}: {
-  icon: React.ReactNode
-  label: string
-  value: string
-  variant?: 'warning' | 'muted'
-}) {
-  const colorMap = {
-    warning: 'bg-warning-bg border-warning/25 text-warning',
-    muted:   'bg-bg border-subtle text-text-3',
-    default: 'bg-bg border-subtle text-text-2',
-  }
-  const iconColorMap = {
-    warning: 'text-warning',
-    muted:   'text-text-3',
-    default: 'text-purple-light',
-  }
-  const key    = variant ?? 'default'
-  const colors = colorMap[key]
-  const iconColor = iconColorMap[key]
-
-  return (
-    <div className={`flex items-center gap-1.5 px-2 py-1 rounded-md border text-xs ${colors}`}>
-      <span className={`shrink-0 ${iconColor}`}>{icon}</span>
-      <span className="opacity-60 font-medium">{label}:</span>
-      <span className="font-medium">{value}</span>
     </div>
   )
 }

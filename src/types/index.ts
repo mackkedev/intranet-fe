@@ -179,14 +179,15 @@ export interface Assignment {
 }
 
 export interface ClientDto {
-  id:           string
-  companyName:  string
-  contactName:  string | null
-  contactEmail: string | null
-  phone:        string | null
-  orgNumber:    string | null
-  status:       'ACTIVE' | 'PROSPECT' | 'INACTIVE'
-  createdAt:    string
+  id:                    string
+  companyName:           string
+  contactName:           string | null
+  contactEmail:          string | null
+  phone:                 string | null
+  orgNumber:             string | null
+  status:                'ACTIVE' | 'PROSPECT' | 'INACTIVE'
+  fortnoxCustomerNumber: string | null
+  createdAt:             string
 }
 
 export interface NewClientDto {
@@ -209,12 +210,13 @@ export interface CreateAssignmentRequest {
 }
 
 export interface UpdateClientRequest {
-  companyName:  string
-  contactName:  string | null
-  contactEmail: string | null
-  phone:        string | null
-  orgNumber:    string | null
-  status:       'ACTIVE' | 'PROSPECT' | 'INACTIVE'
+  companyName:           string
+  contactName:           string | null
+  contactEmail:          string | null
+  phone:                 string | null
+  orgNumber:             string | null
+  status:                'ACTIVE' | 'PROSPECT' | 'INACTIVE'
+  fortnoxCustomerNumber: string | null
 }
 
 // ── Placements ────────────────────────────────────────────────
@@ -520,6 +522,7 @@ export interface FortnoxConnectionDto {
   organisationName: string | null
   connectedAt:      string | null
   tokenExpiresAt:   string | null
+  scope:            string | null
 }
 
 // ── API responses ─────────────────────────────────────────────

@@ -9,6 +9,7 @@ export default {
         'bg-card':     'var(--color-bg-card)',
         'bg-hover':    'var(--color-bg-hover)',
         'bg-input':    'var(--color-bg-input)',
+        'bg-sunken':   'var(--color-bg-sunken)',
         sidebar:       'var(--color-sidebar)',
         'text-1':      'var(--color-text-1)',
         'text-2':      'var(--color-text-2)',

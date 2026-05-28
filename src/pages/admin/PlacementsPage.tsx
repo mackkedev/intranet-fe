@@ -27,8 +27,9 @@ function daysUntil(dateStr: string | null): number | null {
 
 function daysAgo(dateStr: string | null): string {
   if (!dateStr) return '—'
-  const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 86_400_000)
-  if (diff === 0) return 'idag'
+  // Parse as local midnight to avoid UTC-offset issues
+  const diff = Math.floor((Date.now() - new Date(dateStr + 'T00:00:00').getTime()) / 86_400_000)
+  if (diff <= 0) return 'idag'
   if (diff === 1) return 'igår'
   return `${diff} dagar sedan`
 }
@@ -42,13 +43,17 @@ function fmtRate(rate: number | null): string {
 
 function RowMenu({ onEnd }: { onEnd: () => void }) {
   const [open, setOpen] = useState(false)
-  const [pos,  setPos]  = useState({ top: 0, right: 0, openUp: false })
-  const btnRef = useRef<HTMLButtonElement>(null)
+  const [pos,  setPos]  = useState({ top: 0, bottom: 0, right: 0, openUp: false })
+  const btnRef    = useRef<HTMLButtonElement>(null)
+  const menuRef   = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
     function handle(e: MouseEvent) {
-      if (btnRef.current && !btnRef.current.contains(e.target as Node)) setOpen(false)
+      if (
+        btnRef.current  && !btnRef.current.contains(e.target as Node) &&
+        menuRef.current && !menuRef.current.contains(e.target as Node)
+      ) setOpen(false)
     }
     document.addEventListener('mousedown', handle)
     return () => document.removeEventListener('mousedown', handle)
@@ -59,7 +64,8 @@ function RowMenu({ onEnd }: { onEnd: () => void }) {
     const rect   = btnRef.current.getBoundingClientRect()
     const openUp = window.innerHeight - rect.bottom < 80
     setPos({
-      top:    openUp ? rect.top + window.scrollY - 4 : rect.bottom + window.scrollY + 4,
+      top:    rect.bottom + 4,
+      bottom: window.innerHeight - rect.top + 4,
       right:  window.innerWidth - rect.right,
       openUp,
     })
@@ -80,15 +86,16 @@ function RowMenu({ onEnd }: { onEnd: () => void }) {
 
       {open && createPortal(
         <div
+          ref={menuRef}
           className="fixed z-50 bg-bg-card border border-mild rounded-lg shadow-modal overflow-hidden min-w-[120px]"
           style={{
-            top:       pos.openUp ? undefined : pos.top,
-            bottom:    pos.openUp ? window.innerHeight - pos.top + window.scrollY : undefined,
-            right:     pos.right,
+            top:    pos.openUp ? undefined : pos.top,
+            bottom: pos.openUp ? pos.bottom : undefined,
+            right:  pos.right,
           }}
         >
           <button
-            onClick={() => { setOpen(false); onEnd() }}
+            onMouseDown={(e) => { e.stopPropagation(); setOpen(false); onEnd() }}
             className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-danger hover:bg-danger-bg transition-colors text-left"
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

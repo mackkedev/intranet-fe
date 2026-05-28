@@ -498,13 +498,9 @@ export function ProfilePage() {
         {/* ── Hero ────────────────────────────────────────────── */}
         <motion.div variants={fadeUp}>
           {/* Banner */}
-          <div className="h-36 rounded-xl overflow-hidden relative"
-            style={{ background: 'linear-gradient(135deg, #2e1e4a 0%, #1a1030 65%, #221c30 100%)' }}>
+          <div className="profile-banner h-36 rounded-xl overflow-hidden relative">
             {/* Dot grid */}
-            <div className="absolute inset-0" style={{
-              backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px)',
-              backgroundSize: '22px 22px',
-            }} />
+            <div className="profile-banner-dots absolute inset-0" />
             {/* Glow blobs */}
             <div className="absolute -top-10 left-16 w-56 h-56 rounded-full blur-3xl pointer-events-none"
               style={{ background: 'rgba(124,58,237,0.22)' }} />

@@ -287,7 +287,7 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
                 </div>
                 <div>
                   <label className="field-label">Status</label>
-                  <select {...register('newClientStatus')} className="field-input">
+                  <select {...register('newClientStatus')} className="field-select">
                     <option value="ACTIVE">Aktiv</option>
                     <option value="PROSPECT">Prospect</option>
                   </select>
@@ -351,7 +351,7 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
             {...register('hourlyRate')}
             type="number"
             min="0"
-            step="50"
+            step="any"
             placeholder="t.ex. 1200"
             className="field-input"
           />

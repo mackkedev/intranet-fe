@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import clsx from 'clsx'
 
 interface TimePickerProps {
@@ -8,58 +8,106 @@ interface TimePickerProps {
   className?: string
 }
 
-const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
-
-export function TimePicker({ value, onChange, disabled, className }: TimePickerProps) {
-  const [raw, setRaw]       = useState(value ?? '')
-  const [touched, setTouched] = useState(false)
-
-  const invalid = touched && raw !== '' && !TIME_RE.test(raw)
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value
-    setRaw(v)
-    if (TIME_RE.test(v)) onChange(v)
-  }
-
-  const handleBlur = () => {
-    setTouched(true)
-    // Auto-correct "8:00" → "08:00"
-    const match = raw.match(/^(\d):(\d{2})$/)
-    if (match) {
-      const fixed = `0${match[1]}:${match[2]}`
-      setRaw(fixed)
-      onChange(fixed)
+// 06:00 → 23:45 in 15-min steps
+function buildOptions(): string[] {
+  const out: string[] = []
+  for (let h = 6; h <= 23; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      out.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
     }
   }
+  return out
+}
+
+const OPTIONS = buildOptions()
+
+export function TimePicker({ value, onChange, disabled, className }: TimePickerProps) {
+  const [open, setOpen]     = useState(false)
+  const containerRef        = useRef<HTMLDivElement>(null)
+  const listRef             = useRef<HTMLUListElement>(null)
+  const activeRef           = useRef<HTMLLIElement>(null)
+
+  // Close on outside click
+  useEffect(() => {
+    if (!open) return
+    function handler(e: MouseEvent) {
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handler)
+    return () => document.removeEventListener('mousedown', handler)
+  }, [open])
+
+  // Scroll active item into view when dropdown opens
+  useEffect(() => {
+    if (open && activeRef.current) {
+      activeRef.current.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open])
+
+  const display = value || '—'
 
   return (
-    <div
-      className={clsx(
-        'flex items-center gap-2 px-3 py-2 bg-bg-input border rounded transition-colors',
-        invalid        ? 'border-danger'       : 'border-mild',
-        !invalid       && 'focus-within:border-purple',
-        disabled       && 'opacity-50 cursor-not-allowed',
-        className,
-      )}
-    >
-      {/* Clock icon */}
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-           stroke="currentColor" strokeWidth="2" className="text-text-3 shrink-0">
-        <circle cx="12" cy="12" r="10"/>
-        <polyline points="12 6 12 12 16 14"/>
-      </svg>
-
-      <input
-        type="text"
-        value={raw}
-        onChange={handleChange}
-        onBlur={handleBlur}
+    <div ref={containerRef} className={clsx('relative', className)}>
+      <button
+        type="button"
         disabled={disabled}
-        placeholder="HH:MM"
-        maxLength={5}
-        className="bg-transparent border-none text-sm text-text-1 focus:outline-none w-full placeholder:text-text-3"
-      />
+        onClick={() => setOpen(v => !v)}
+        className={clsx(
+          'flex items-center gap-2 w-full px-3 py-2 bg-bg-input border rounded transition-colors text-left',
+          open    ? 'border-purple'  : 'border-mild hover:border-mild',
+          disabled && 'opacity-50 cursor-not-allowed',
+        )}
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" strokeWidth="2" className="text-text-3 shrink-0">
+          <circle cx="12" cy="12" r="10"/>
+          <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        <span className={clsx('flex-1 text-sm', value ? 'text-text-1' : 'text-text-3')}>
+          {display}
+        </span>
+        <svg
+          width="12" height="12" viewBox="0 0 24 24" fill="none"
+          stroke="currentColor" strokeWidth="2"
+          className={clsx('text-text-3 shrink-0 transition-transform duration-150', open && 'rotate-180')}
+        >
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
+
+      {open && (
+        <ul
+          ref={listRef}
+          className="absolute z-50 mt-1 w-full bg-bg-card border border-mild rounded-lg shadow-modal overflow-y-auto max-h-52 py-1"
+        >
+          {OPTIONS.map(t => {
+            const isActive = t === value
+            return (
+              <li
+                key={t}
+                ref={isActive ? activeRef : undefined}
+              >
+                <button
+                  type="button"
+                  onMouseDown={e => {
+                    e.preventDefault()
+                    onChange(t)
+                    setOpen(false)
+                  }}
+                  className={clsx(
+                    'w-full px-3 py-1.5 text-left text-sm transition-colors',
+                    isActive
+                      ? 'bg-purple-bg text-purple-light font-medium'
+                      : 'text-text-2 hover:bg-bg-hover',
+                  )}
+                >
+                  {t}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }

@@ -242,9 +242,24 @@ export function Sidebar() {
   return (
     <aside className="w-52 bg-sidebar border-r border-subtle flex flex-col shrink-0">
       {/* Logo */}
-      <div className="px-5 py-5 border-b border-subtle">
-        <div className="flex items-baseline">
-          <span className="text-text-1 font-bold text-lg tracking-tight leading-none">intra</span><span className="text-purple font-bold text-lg tracking-tight leading-none">NETLER</span>
+      <div className="px-4 py-[14px] border-b border-subtle">
+        <div className="flex items-center gap-2.5">
+          {/* Logomark i cirkel */}
+          <div className="w-9 h-9 rounded-lg bg-purple/20 border border-purple/50 flex items-center justify-center shrink-0">
+            <svg
+              viewBox="0 0 290 191"
+              className="h-5 w-auto sidebar-logo"
+              fill="currentColor"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path d="M182.956 190.348C193.824 190.348 204.309 188.802 214.216 186.015L214.215 186.013C214.334 185.98 214.453 185.947 214.572 185.913C258.238 173.992 290.076 137.736 290.076 95.1235C290.076 42.7059 241.983 0.00041527 182.929 0.00041527V33.6652C223.417 33.6652 256.411 61.2717 256.411 95.1235C256.411 124.744 231.116 149.563 197.74 155.333C197.614 155.353 197.487 155.373 197.361 155.392L112.194 0H106.807C102.533 0 98.3149 0.245648 94.1687 0.699893C89.4837 1.20551 84.8913 1.97628 80.4064 2.98284C34.2426 13.5615 0 50.88 0 95.1235C0 147.541 47.9906 190.247 107.146 190.247V156.582C66.5564 156.582 33.6648 128.975 33.6648 95.1235C33.6648 64.0773 61.3514 38.2783 97.2322 34.2854L97.2648 34.3446L182.574 189.575L182.956 190.348Z" />
+            </svg>
+          </div>
+          {/* Wordmark */}
+          <div className="flex flex-col leading-none gap-[3px] mt-px">
+            <span className="text-[24px] font-semibold text-text-1 tracking-tight">Netler</span>
+            <span className="text-[10px] font-medium text-text-3 tracking-[0.18em]">Intra<span className="text-purple-light">nät</span></span>
+          </div>
         </div>
       </div>
 

@@ -436,7 +436,7 @@ export function EventsPage() {
                           {/* Day number */}
                           <div className="flex justify-center mb-0.5">
                             {today_cell ? (
-                              <span className="w-5 h-5 rounded-full bg-purple flex items-center justify-center text-white text-xs">
+                              <span className="w-5 h-5 rounded-full bg-purple-bg border border-purple/50 flex items-center justify-center text-purple-light text-xs">
                                 {date.getDate()}
                               </span>
                             ) : (

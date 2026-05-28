@@ -64,7 +64,7 @@ export function OnboardingFormPage() {
 
           {/* Allergies */}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-text-1">Allergier</label>
+            <label className="field-label">Allergier</label>
             <p className="text-xs text-text-3">T.ex. nötter, gluten, laktos</p>
             <textarea
               className="field-input w-full resize-none"
@@ -77,9 +77,9 @@ export function OnboardingFormPage() {
 
           {/* T-shirt size */}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-text-1">T-shirt-storlek</label>
+            <label className="field-label">T-shirt-storlek</label>
             <select
-              className="field-input w-full"
+              className="field-select w-full"
               value={tShirtSize}
               onChange={e => setTShirtSize(e.target.value)}
             >
@@ -90,9 +90,9 @@ export function OnboardingFormPage() {
 
           {/* Hoodie / jacket size */}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-text-1">Huvtröja / jacka-storlek</label>
+            <label className="field-label">Huvtröja / jacka-storlek</label>
             <select
-              className="field-input w-full"
+              className="field-select w-full"
               value={hoodieSize}
               onChange={e => setHoodieSize(e.target.value)}
             >
@@ -103,7 +103,7 @@ export function OnboardingFormPage() {
 
           {/* Dietary preferences */}
           <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-text-1">Kostpreferenser</label>
+            <label className="field-label">Kostpreferenser</label>
             <p className="text-xs text-text-3">T.ex. vegetarisk, vegan, glutenfri</p>
             <textarea
               className="field-input w-full resize-none"
@@ -116,7 +116,7 @@ export function OnboardingFormPage() {
 
           {/* Drinks alcohol */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-text-1">Dricker du alkohol?</label>
+            <label className="field-label">Dricker du alkohol?</label>
             <div className="flex gap-2">
               {(['yes', 'no', 'prefer_not'] as const).map(choice => {
                 const label = choice === 'yes' ? 'Ja' : choice === 'no' ? 'Nej' : 'Föredrar ej att svara'

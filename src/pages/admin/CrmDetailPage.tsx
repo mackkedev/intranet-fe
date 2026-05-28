@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useClient } from '@/hooks/useClients'
-import { usePlacements, useCreateAssignment, useUpdateHourlyRate } from '@/hooks/usePlacements'
+import { usePlacements, useCreateAssignment, useUpdateHourlyRate, useExtendAssignment } from '@/hooks/usePlacements'
 import { useEmployees } from '@/hooks/useEmployees'
 import { useNotes, useCreateNote } from '@/hooks/useNotes'
 import { useToast } from '@/components/ui/Toast'
@@ -53,9 +53,9 @@ function EndingBadge({ endDate }: { endDate: string | null }) {
 
 function InfoRow({ label, value }: { label: string; value: string | null | undefined }) {
   return (
-    <div>
+    <div className="min-w-0">
       <p className="field-label">{label}</p>
-      <p className="text-sm text-text-1 mt-0.5">{value ?? <span className="text-text-3">—</span>}</p>
+      <p className="text-sm text-text-1 mt-0.5 truncate">{value ?? <span className="text-text-3">—</span>}</p>
     </div>
   )
 }
@@ -66,23 +66,39 @@ function ConsultantRow({ a, dimmed = false, showRate = true, editable = false }:
   showRate?: boolean
   editable?: boolean
 }) {
-  const [editing, setEditing] = useState(false)
-  const [draft,   setDraft]   = useState('')
-  const inputRef              = useRef<HTMLInputElement>(null)
-  const updateRate            = useUpdateHourlyRate()
+  const [editingRate,    setEditingRate]    = useState(false)
+  const [editingEndDate, setEditingEndDate] = useState(false)
+  const [rateDraft,      setRateDraft]      = useState('')
+  const [endDateDraft,   setEndDateDraft]   = useState('')
+  const inputRef  = useRef<HTMLInputElement>(null)
+  const updateRate  = useUpdateHourlyRate()
+  const extendAssignment = useExtendAssignment()
 
-  function startEdit() {
-    setDraft(String(a.hourlyRate ?? ''))
-    setEditing(true)
+  function startEditRate() {
+    setRateDraft(String(a.hourlyRate ?? ''))
+    setEditingRate(true)
     setTimeout(() => inputRef.current?.select(), 0)
   }
 
-  function save() {
-    const val = Number(draft)
-    if (!draft || isNaN(val) || val <= 0) { setEditing(false); return }
+  function saveRate() {
+    const val = Number(rateDraft)
+    if (!rateDraft || isNaN(val) || val <= 0) { setEditingRate(false); return }
     updateRate.mutate(
       { id: a.id, hourlyRate: val },
-      { onSuccess: () => setEditing(false) }
+      { onSuccess: () => setEditingRate(false) }
+    )
+  }
+
+  function startEditEndDate() {
+    setEndDateDraft(a.endDate ?? '')
+    setEditingEndDate(true)
+  }
+
+  function saveEndDate() {
+    if (!endDateDraft) { setEditingEndDate(false); return }
+    extendAssignment.mutate(
+      { id: a.id, endDate: endDateDraft },
+      { onSuccess: () => setEditingEndDate(false) }
     )
   }
 
@@ -94,10 +110,51 @@ function ConsultantRow({ a, dimmed = false, showRate = true, editable = false }:
           <p className="text-sm font-medium text-text-1">{a.fullName}</p>
           {a.jobTitle && <p className="text-xs text-text-3">{a.jobTitle}</p>}
           <p className="text-xs text-text-2 mt-0.5">{a.projectName}</p>
-          <p className="text-xs text-text-3">
+
+          {/* End-date row */}
+          <p className="text-xs text-text-3 mt-0.5">
             {svDate(a.startDate)}
             {a.endDate ? ` – ${svDate(a.endDate)}` : ' – pågående'}
+            {editable && !editingEndDate && (
+              <button
+                onClick={startEditEndDate}
+                className="ml-1.5 text-text-3 hover:text-purple-light transition-colors"
+                title="Ändra slutdatum"
+              >
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="inline -mt-0.5">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+              </button>
+            )}
           </p>
+
+          {/* Inline end-date editor */}
+          {editable && editingEndDate && (
+            <div className="mt-2 space-y-1.5">
+              <DatePicker
+                value={endDateDraft}
+                onChange={setEndDateDraft}
+                min={(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10) })()}
+                placeholder="Välj nytt slutdatum"
+              />
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={saveEndDate}
+                  disabled={!endDateDraft || extendAssignment.isPending}
+                  className="text-xs font-medium text-success hover:opacity-70 disabled:opacity-40 transition-opacity"
+                >
+                  {extendAssignment.isPending ? 'Sparar…' : 'Spara'}
+                </button>
+                <button
+                  onClick={() => setEditingEndDate(false)}
+                  className="text-xs text-text-3 hover:text-text-1 transition-colors"
+                >
+                  Avbryt
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
       <div className="flex flex-col items-end gap-1.5 shrink-0">
@@ -105,28 +162,28 @@ function ConsultantRow({ a, dimmed = false, showRate = true, editable = false }:
         {a.status === 'ENDING_SOON' && <EndingBadge endDate={a.endDate} />}
         {a.status === 'ENDED'       && <span className="badge-ended">Avslutad</span>}
         {showRate && (
-          editing ? (
+          editingRate ? (
             <div className="flex items-center gap-1">
               <input
                 ref={inputRef}
                 type="text"
                 inputMode="numeric"
-                value={draft}
-                onChange={e => setDraft(e.target.value.replace(/\D/g, ''))}
+                value={rateDraft}
+                onChange={e => setRateDraft(e.target.value.replace(/\D/g, ''))}
                 onKeyDown={e => {
-                  if (e.key === 'Enter')  save()
-                  if (e.key === 'Escape') setEditing(false)
+                  if (e.key === 'Enter')  saveRate()
+                  if (e.key === 'Escape') setEditingRate(false)
                 }}
                 className="w-20 text-xs px-1.5 py-0.5 rounded bg-bg-hover border border-subtle text-text-1 tabular-nums focus:outline-none focus:border-purple"
               />
               <button
-                onClick={save}
+                onClick={saveRate}
                 disabled={updateRate.isPending}
                 className="text-success hover:opacity-70 text-xs leading-none"
                 aria-label="Spara"
               >✓</button>
               <button
-                onClick={() => setEditing(false)}
+                onClick={() => setEditingRate(false)}
                 className="text-text-3 hover:text-text-1 text-xs leading-none"
                 aria-label="Avbryt"
               >✕</button>
@@ -134,7 +191,7 @@ function ConsultantRow({ a, dimmed = false, showRate = true, editable = false }:
           ) : (
             editable ? (
               <button
-                onClick={startEdit}
+                onClick={startEditRate}
                 className="text-[11px] font-medium text-purple-light tabular-nums hover:underline"
                 title="Klicka för att ändra timpris"
               >
@@ -187,6 +244,8 @@ export function CrmDetailPage() {
   const [editing,          setEditing]         = useState(false)
   const [addingConsultant, setAddingConsultant] = useState(false)
   const [empId,            setEmpId]           = useState('')
+  const [empDropOpen,      setEmpDropOpen]     = useState(false)
+  const empDropRef = useRef<HTMLDivElement>(null)
   const [projectName,      setProjectName]     = useState('')
   const [startDate,        setStartDate]       = useState('')
   const [hourlyRate,       setHourlyRate]      = useState('')
@@ -306,12 +365,13 @@ export function CrmDetailPage() {
         </div>
 
         {/* Client info — horizontal grid */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-5 pb-6 border-b border-subtle">
-          <InfoRow label="Kontakt"   value={client.contactName} />
-          <InfoRow label="E-post"    value={client.contactEmail} />
-          <InfoRow label="Telefon"   value={client.phone} />
-          <InfoRow label="Orgnummer" value={client.orgNumber} />
-          <InfoRow label="Tillagd"   value={svMonthYear(client.createdAt)} />
+        <div className="grid grid-cols-2 md:grid-cols-6 gap-5 pb-6 border-b border-subtle">
+          <InfoRow label="Kontakt"          value={client.contactName} />
+          <div className="md:col-span-2 min-w-0"><InfoRow label="E-post" value={client.contactEmail} /></div>
+          <InfoRow label="Telefon"          value={client.phone} />
+          <InfoRow label="Orgnummer"        value={client.orgNumber} />
+          <InfoRow label="Fortnox-kundnr"   value={client.fortnoxCustomerNumber} />
+          <InfoRow label="Tillagd"          value={svMonthYear(client.createdAt)} />
         </div>
 
         {/* Tabs */}
@@ -366,16 +426,40 @@ export function CrmDetailPage() {
             {/* Add consultant form */}
             {addingConsultant && (
               <div className="border-t border-subtle mt-4 pt-4 space-y-3">
-                <div>
+                <div ref={empDropRef} className="relative">
                   <label className="field-label">Konsult</label>
-                  <select value={empId} onChange={e => setEmpId(e.target.value)} className="field-input">
-                    <option value="">Välj konsult...</option>
-                    {employees.filter(e => e.isActive).map(e => (
-                      <option key={e.id} value={e.id}>
-                        {e.profile ? `${e.profile.firstName} ${e.profile.lastName}` : e.email}
-                      </option>
-                    ))}
-                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setEmpDropOpen(o => !o)}
+                    onBlur={e => { if (!empDropRef.current?.contains(e.relatedTarget as Node)) setEmpDropOpen(false) }}
+                    className="field-input w-full text-left flex items-center justify-between gap-2"
+                  >
+                    <span className={empId ? 'text-text-1' : 'text-text-3'}>
+                      {empId
+                        ? (() => { const e = employees.find(e => e.id === empId); return e?.profile ? `${e.profile.firstName} ${e.profile.lastName}` : e?.email })()
+                        : 'Välj konsult...'}
+                    </span>
+                    <svg className="w-4 h-4 text-text-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                  {empDropOpen && (
+                    <div className="absolute z-30 top-full mt-1 w-full bg-bg-card border border-mild rounded-lg shadow-modal overflow-hidden max-h-48 overflow-y-auto">
+                      {employees.filter(e => e.isActive).map(e => {
+                        const name = e.profile ? `${e.profile.firstName} ${e.profile.lastName}` : e.email
+                        return (
+                          <button
+                            key={e.id}
+                            type="button"
+                            onMouseDown={() => { setEmpId(e.id); setEmpDropOpen(false) }}
+                            className={`w-full text-left px-3 py-2 text-sm transition-colors hover:bg-bg-hover ${empId === e.id ? 'text-purple-light font-medium' : 'text-text-1'}`}
+                          >
+                            {name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="field-label">Projektnamn</label>
@@ -395,7 +479,7 @@ export function CrmDetailPage() {
                   <input
                     type="number"
                     min="0"
-                    step="50"
+                    step="any"
                     value={hourlyRate}
                     onChange={e => setHourlyRate(e.target.value)}
                     placeholder="t.ex. 1200"
@@ -443,7 +527,7 @@ export function CrmDetailPage() {
                 <select
                   value={noteTaggedId}
                   onChange={e => setNoteTaggedId(e.target.value)}
-                  className="field-input flex-1 max-w-[220px]"
+                  className="field-select flex-1 max-w-[220px]"
                 >
                   <option value="">Tagga konsult (valfritt)</option>
                   {activeConsultants.map(a => (

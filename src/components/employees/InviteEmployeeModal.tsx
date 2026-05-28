@@ -147,7 +147,7 @@ export function InviteEmployeeModal({ onClose }: Props) {
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="field-label">Roll</label>
-            <select {...register('role')} className="field-input">
+            <select {...register('role')} className="field-select">
               <option value="EMPLOYEE">Anställd</option>
               <option value="ADMIN">Admin</option>
             </select>

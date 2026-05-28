@@ -82,6 +82,23 @@ const TOTAL_MONTHS = 9
 
 // ── Sub-components ─────────────────────────────────────────────────────────
 
+function TimelineLegend() {
+  return (
+    <div className="flex items-center gap-4 px-1 pt-1.5">
+      {[
+        { bg: 'var(--color-purple-bg)',  border: 'var(--color-border-purple)',  label: 'Aktivt uppdrag' },
+        { bg: 'var(--color-warning-bg)', border: 'rgba(245,158,11,0.3)',        label: 'Avslutas snart' },
+        { bg: 'var(--color-success-bg)', border: 'rgba(16,185,129,0.3)',        label: 'Tillgänglig'    },
+      ].map(({ bg, border, label }) => (
+        <div key={label} className="flex items-center gap-1.5">
+          <span style={{ width: 10, height: 10, borderRadius: '50%', background: bg, border: `0.5px solid ${border}`, display: 'inline-block', flexShrink: 0 }} />
+          <span className="text-[11px] text-text-3">{label}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function WarningIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
@@ -181,10 +198,10 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
     }
   }
 
-  const BAR_COLORS: Record<AssignmentBar['status'], { bg: string; color: string }> = {
-    ACTIVE:      { bg: '#534AB7',                color: '#CECBF6'                     },
-    ENDING_SOON: { bg: '#EF9F27',                color: '#412402'                     },
-    ENDED:       { bg: 'rgba(107,97,126,0.15)',  color: 'var(--color-text-3)'         },
+  const BAR_STYLES: Record<AssignmentBar['status'], { background: string; color: string; border: string }> = {
+    ACTIVE:      { background: 'var(--color-purple-bg)',  color: 'var(--color-purple-light)', border: '0.5px solid var(--color-border-purple)'  },
+    ENDING_SOON: { background: 'var(--color-warning-bg)', color: 'var(--color-warning)',       border: '0.5px solid rgba(245,158,11,0.3)'        },
+    ENDED:       { background: 'var(--color-bg-hover)',   color: 'var(--color-text-3)',         border: '0.5px solid var(--color-border-subtle)'  },
   }
 
   const STATUS_LABELS: Record<AssignmentBar['status'], string> = {
@@ -200,7 +217,7 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
         key={row.employeeId}
         className="flex"
         style={{
-          height:       52,
+          height:       44,
           borderBottom: isLast ? 'none' : '1px solid var(--color-border-subtle)',
         }}
       >
@@ -260,9 +277,9 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
                 className="text-success"
                 style={{
                   background:   'var(--color-success-bg)',
-                  border:       '0.5px solid color-mix(in srgb, var(--color-success) 30%, transparent)',
+                  border:       '0.5px solid rgba(16,185,129,0.3)',
                   borderRadius: 9999,
-                  fontSize:     10,
+                  fontSize:     11,
                   fontWeight:   500,
                   padding:      '2px 10px',
                 }}
@@ -276,7 +293,9 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
           {row.assignments.map(bar => {
             const pos = getBarPosition(bar)
             if (!pos) return null
-            const colors = BAR_COLORS[bar.status]
+            const barStyle = row.isAvailable
+              ? { background: 'var(--color-success-bg)', color: 'var(--color-success)', border: '0.5px solid rgba(16,185,129,0.3)' }
+              : BAR_STYLES[bar.status]
             return (
               <div
                 key={bar.id}
@@ -284,12 +303,13 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
                   position:     'absolute',
                   top:          '50%',
                   transform:    'translateY(-50%)',
-                  height:       28,
+                  height:       26,
                   left:         pos.left,
                   width:        pos.width,
-                  borderRadius: 6,
-                  background:   colors.bg,
-                  color:        colors.color,
+                  borderRadius: 9999,
+                  background:   barStyle.background,
+                  color:        barStyle.color,
+                  border:       barStyle.border,
                   padding:      '0 8px',
                   display:      'flex',
                   alignItems:   'center',
@@ -410,12 +430,15 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
 
       {/* Active consultants */}
       {assignedRows.length > 0 && (
-        <div className="border border-subtle rounded-lg overflow-x-auto">
-          <div style={{ minWidth: 700 }}>
-            {renderMonthHeader('Konsult')}
-            {assignedRows.map((row, i) => renderRow(row, i === assignedRows.length - 1))}
+        <>
+          <div className="border border-subtle rounded-lg overflow-x-auto">
+            <div style={{ minWidth: 700 }}>
+              {renderMonthHeader('Konsult')}
+              {assignedRows.map((row, i) => renderRow(row, i === assignedRows.length - 1))}
+            </div>
           </div>
-        </div>
+          <TimelineLegend />
+        </>
       )}
 
       {/* Available consultants */}
@@ -428,6 +451,7 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
               {availableRows.map((row, i) => renderRow(row, i === availableRows.length - 1))}
             </div>
           </div>
+          <TimelineLegend />
         </div>
       )}
 
@@ -466,8 +490,9 @@ export function PlacementTimeline({ placements }: PlacementTimelineProps) {
               fontWeight:   500,
               padding:      '2px 7px',
               borderRadius: 9999,
-              background:   BAR_COLORS[tooltip.bar.status].bg,
-              color:        BAR_COLORS[tooltip.bar.status].color,
+              background:   BAR_STYLES[tooltip.bar.status].background,
+              border:       BAR_STYLES[tooltip.bar.status].border,
+              color:        BAR_STYLES[tooltip.bar.status].color,
             }}
           >
             {STATUS_LABELS[tooltip.bar.status]}

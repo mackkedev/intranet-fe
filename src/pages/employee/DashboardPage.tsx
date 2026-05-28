@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { format, startOfMonth, endOfMonth, getDaysInMonth, getDay } from 'date-fns'
 import { sv } from 'date-fns/locale'
@@ -8,6 +9,7 @@ import { Spinner } from '@/components/ui'
 import { useNewsFeed } from '@/hooks/useNews'
 import { useEvents } from '@/hooks/useEvents'
 import { useTimeReport } from '@/hooks/useTimeReport'
+import { useHolidays } from '@/hooks/useHolidays'
 import { useReadNews } from '@/context/ReadNewsContext'
 import { formatMonthYear } from '@/lib/dateUtils'
 
@@ -24,15 +26,6 @@ function fmt(h: number) {
   return Number.isInteger(h) ? `${h}.0` : String(h)
 }
 
-function workingDaysInMonth(year: number, month: number): number {
-  const days = getDaysInMonth(new Date(year, month - 1))
-  let count = 0
-  for (let d = 1; d <= days; d++) {
-    const day = getDay(new Date(year, month - 1, d))
-    if (day !== 0 && day !== 6) count++
-  }
-  return count
-}
 
 const stagger = {
   hidden: {},
@@ -77,11 +70,27 @@ function StatChip({ icon, value, label, accent = false }: StatChipProps) {
 function TimeReportCard({ year, month }: { year: number; month: number }) {
   const navigate  = useNavigate()
   const { data: report, isLoading } = useTimeReport(year, month)
+  const { data: holidays }          = useHolidays(year)
 
-  const totalHours     = (report?.entries ?? []).reduce((s, e) => s + e.hours, 0)
-  const isLocked       = report?.status === 'LOCKED'
-  const estimatedHours = workingDaysInMonth(year, month) * 8
-  const pct            = Math.min(totalHours / estimatedHours, 1)
+  const totalHours = (report?.entries ?? []).reduce((s, e) => s + e.hours, 0)
+  const isLocked   = report?.status === 'LOCKED'
+
+  const estimatedHours = useMemo(() => {
+    const holidaySet = new Set((holidays ?? []).map(h => h.date))
+    const days = getDaysInMonth(new Date(year, month - 1))
+    let count = 0
+    for (let d = 1; d <= days; d++) {
+      const date = new Date(year, month - 1, d)
+      const dow  = getDay(date)
+      if (dow !== 0 && dow !== 6) {
+        const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        if (!holidaySet.has(dateStr)) count++
+      }
+    }
+    return count * 8
+  }, [year, month, holidays])
+
+  const pct = Math.min(totalHours / estimatedHours, 1)
   const monthLabel     = formatMonthYear(year, month)
 
   const barColor = isLocked

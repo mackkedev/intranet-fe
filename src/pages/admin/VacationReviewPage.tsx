@@ -95,21 +95,47 @@ function BalanceRow({ v }: { v: VacationDto }) {
   return (
     <tr className="border-b border-subtle bg-bg">
       <td colSpan={8} className="px-6 py-4">
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-text-3">Semestersaldo {v.startDate.slice(0, 4)}</p>
-          <div className="h-2 w-full rounded-full bg-bg-hover overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${barColor}`}
-              style={{ width: `${fillPct}%` }}
-            />
+        <div className="space-y-3">
+          {/* Balance bar */}
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-text-3">Semestersaldo {v.startDate.slice(0, 4)}</p>
+            <div className="h-2 w-full rounded-full bg-bg-hover overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                style={{ width: `${fillPct}%` }}
+              />
+            </div>
+            <div className="flex items-center gap-4 text-xs text-text-3">
+              <span>Uttagna: <span className="text-text-2 font-medium">{used} av {total} dagar</span></span>
+              {v.status === 'PENDING' && (
+                <span>Denna ansökan: <span className="text-text-2 font-medium">{v.daysCount} dagar</span></span>
+              )}
+              <span>Kvarstår: <span className={`font-medium ${textColor}`}>{remaining} dagar</span></span>
+            </div>
           </div>
-          <div className="flex items-center gap-4 text-xs text-text-3">
-            <span>Uttagna: <span className="text-text-2 font-medium">{used} av {total} dagar</span></span>
-            {v.status === 'PENDING' && (
-              <span>Denna ansökan: <span className="text-text-2 font-medium">{v.daysCount} dagar</span></span>
-            )}
-            <span>Kvarstår: <span className={`font-medium ${textColor}`}>{remaining} dagar</span></span>
-          </div>
+
+          {/* Employee's request note */}
+          {v.reason && (
+            <div className="border-l-2 border-subtle pl-3">
+              <p className="text-[11px] font-medium text-text-3 uppercase tracking-wide mb-0.5">Meddelande</p>
+              <p className="text-xs text-text-2 italic">"{v.reason}"</p>
+            </div>
+          )}
+
+          {/* Rejection reason */}
+          {v.status === 'REJECTED' && v.rejectionReason && (
+            <div className="border-l-2 border-danger pl-3">
+              <p className="text-[11px] font-medium text-danger uppercase tracking-wide mb-0.5">Avvisningskommentar</p>
+              <p className="text-xs text-danger italic">"{v.rejectionReason}"</p>
+            </div>
+          )}
+
+          {/* Rejected but no reason given */}
+          {v.status === 'REJECTED' && !v.rejectionReason && (
+            <div className="border-l-2 border-danger/40 pl-3">
+              <p className="text-[11px] text-danger/60 italic">Ingen avvisningskommentar angavs.</p>
+            </div>
+          )}
         </div>
       </td>
     </tr>
@@ -167,8 +193,8 @@ function VacChip({ v }: { v: VacationDto }) {
     <span className={[
       'block w-full px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-tight truncate',
       pending
-        ? 'bg-amber-900/60 text-amber-300'
-        : 'bg-emerald-900/60 text-emerald-300',
+        ? 'bg-warning-bg text-warning'
+        : 'bg-success-bg text-success',
     ].join(' ')}>
       {shortName(v.employeeName)}
     </span>
@@ -269,7 +295,7 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
             {popup.vacations.map(v => (
               <div key={v.id} className="flex items-center gap-2.5 px-3 py-1.5">
                 <Avatar name={v.employeeName} avatarUrl={v.employeeAvatarUrl} size="sm" />
-                <span className={`text-sm font-medium truncate ${v.status === 'PENDING' ? 'text-amber-300' : 'text-text-1'}`}>
+                <span className={`text-sm font-medium truncate ${v.status === 'PENDING' ? 'text-warning' : 'text-text-1'}`}>
                   {shortName(v.employeeName)}
                 </span>
               </div>
@@ -324,7 +350,7 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
                       {/* Date number */}
                       <div className="flex justify-center mb-1">
                         {isToday(date) ? (
-                          <span className="w-5 h-5 rounded-full bg-purple flex items-center justify-center text-white text-xs">
+                          <span className="w-5 h-5 rounded-full bg-purple-bg border border-purple/50 flex items-center justify-center text-purple-light text-xs">
                             {date.getDate()}
                           </span>
                         ) : (
@@ -358,11 +384,11 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
           <div className="flex items-center justify-between gap-4 pt-1 flex-wrap">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-900/60 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-success shrink-0" />
                 <span className="text-xs text-text-3">Godkänd</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-900/60 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-warning shrink-0" />
                 <span className="text-xs text-text-3">Väntande</span>
               </div>
             </div>

@@ -11,6 +11,14 @@ export interface BoardComment {
   createdAt:  string
 }
 
+export interface TaskDto {
+  id:        string
+  title:     string
+  completed: boolean
+  createdAt: string
+  cardId:    string
+}
+
 export interface AssigneeDto {
   id:       string
   fullName: string
@@ -28,6 +36,7 @@ export interface BoardCard {
   createdAt:       string
   comments:        BoardComment[]
   attachmentCount: number
+  tasks:           TaskDto[]
 }
 
 export interface CardAttachmentDto {
@@ -210,6 +219,35 @@ export function useCreateComment() {
   return useMutation({
     mutationFn: ({ cardId, text }: { cardId: string; text: string }) =>
       api.post<ApiResponse<BoardComment>>(`/api/cards/${cardId}/comments`, { text }).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+// ── Task mutations ─────────────────────────────────────────────
+
+export function useCreateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, title }: { cardId: string; title: string }) =>
+      api.post<ApiResponse<TaskDto>>(`/api/cards/${cardId}/tasks`, { title }).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+export function useToggleTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, taskId, completed }: { cardId: string; taskId: string; completed: boolean }) =>
+      api.patch<ApiResponse<TaskDto>>(`/api/cards/${cardId}/tasks/${taskId}`, { completed }).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+export function useDeleteTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, taskId }: { cardId: string; taskId: string }) =>
+      api.delete(`/api/cards/${cardId}/tasks/${taskId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
   })
 }
