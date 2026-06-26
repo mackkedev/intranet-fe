@@ -65,16 +65,6 @@ const SWEDISH_MONTH_NAMES = [
   'juli','augusti','september','oktober','november','december',
 ]
 
-function workingDaysInMonth(year: number, month: number): number {
-  const days = new Date(year, month, 0).getDate()
-  let count = 0
-  for (let d = 1; d <= days; d++) {
-    const day = new Date(year, month - 1, d).getDay()
-    if (day !== 0 && day !== 6) count++
-  }
-  return count
-}
-
 type DayRow = { hours: number; dayType: DayType; internalType: InternalType | null; note: string }
 
 // ── Combined value helpers ─────────────────────────────────────

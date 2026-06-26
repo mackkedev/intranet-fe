@@ -9,16 +9,9 @@ import {
 import { useVacationSummary } from '@/hooks/useVacations'
 import { useEmployees } from '@/hooks/useEmployees'
 import { usePlacements } from '@/hooks/usePlacements'
-import { SWEDISH_MONTHS } from '@/lib/dateUtils'
-import type { AssignmentDto, PlacementViewDto, UnplacedDto } from '@/types'
+import type { PlacementViewDto } from '@/types'
 
 // ── Helpers ────────────────────────────────────────────────────
-
-function shortDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—'
-  const d = new Date(dateStr + 'T00:00:00')
-  return `${d.getDate()} ${SWEDISH_MONTHS[d.getMonth()].toLowerCase()}`
-}
 
 function daysAgo(dateStr: string): string {
   const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 86_400_000)
