@@ -265,6 +265,7 @@ function CardFormModal({
     <Modal
       title={existing ? 'Redigera kort' : 'Nytt kort'}
       onClose={onClose}
+      disableBackdropClose
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Avbryt</Button>
@@ -543,7 +544,6 @@ function CardDetailModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: prefersReduced ? 0 : 0.15 }}
-      onClick={e => e.target === e.currentTarget && onClose()}
     >
       <motion.div
         className="bg-bg-card border border-mild rounded-xl w-full max-w-3xl shadow-modal flex flex-col"
