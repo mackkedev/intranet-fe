@@ -22,6 +22,7 @@ export function usePracticalInfo() {
     queryFn: () =>
       api.get<ApiResponse<PracticalInfoEntry[]>>('/api/employees/practical-info')
          .then(r => r.data.data ?? []),
+    staleTime: 0,
   })
 }
 
@@ -272,6 +273,7 @@ export function useEmployeeOnboardingInfo(employeeId: string) {
       api.get<ApiResponse<OnboardingInfo | null>>(`/api/employees/${employeeId}/onboarding-info`)
          .then(r => r.data.data ?? null),
     enabled: !!employeeId,
+    staleTime: 0,
   })
 }
 
