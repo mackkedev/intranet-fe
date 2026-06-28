@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { auth } from '@/lib/firebase'
 import api, { getApiCode } from '@/lib/api'
-import type { Employee, Role } from '@/types'
+import type { Employee, EmployeeFeatures, Role } from '@/types'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
 
 export function buildCan(role: Role | null) {
@@ -13,22 +13,28 @@ export function buildCan(role: Role | null) {
   }
 }
 
+const DEFAULT_FEATURES: EmployeeFeatures = { vacation: false, timeReport: false }
+
 interface AuthContextValue {
-  employee:     Employee | null
-  loading:      boolean
-  isAdmin:      boolean
-  isSuperAdmin: boolean
-  can:          ReturnType<typeof buildCan>
-  authError:    string | null
+  employee:        Employee | null
+  loading:         boolean
+  isAdmin:         boolean
+  isSuperAdmin:    boolean
+  can:             ReturnType<typeof buildCan>
+  features:        EmployeeFeatures
+  authError:       string | null
+  refreshEmployee: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue>({
-  employee:     null,
-  loading:      true,
-  isAdmin:      false,
-  isSuperAdmin: false,
-  can:          buildCan(null),
-  authError:    null,
+  employee:        null,
+  loading:         true,
+  isAdmin:         false,
+  isSuperAdmin:    false,
+  can:             buildCan(null),
+  features:        DEFAULT_FEATURES,
+  authError:       null,
+  refreshEmployee: async () => {},
 })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -36,14 +42,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading,   setLoading]   = useState(true)
   const [authError, setAuthError] = useState<string | null>(null)
 
+  async function refreshEmployee() {
+    try {
+      const res = await api.post<{ data: Employee }>('/api/auth/me')
+      setEmployee(res.data.data)
+    } catch {
+      // silent — if refresh fails, keep existing state
+    }
+  }
+
   useEffect(() => {
-    // Counter to discard stale callbacks — onAuthStateChanged can fire
-    // multiple times in quick succession during Google sign-in (token refresh),
-    // causing a race where loading gets stuck true indefinitely.
-    let callId = 0
+    // isMounted guards against state updates after unmount (e.g. StrictMode
+    // double-invoke). We intentionally allow concurrent onAuthStateChanged
+    // callbacks to all proceed — Firebase fires 2-3 times during login and
+    // the old callId-based stale-check caused loading to get stuck when the
+    // "winning" callback's API call was slow or the earlier one was discarded.
+    let isMounted = true
 
     const unsubscribe = auth.onAuthStateChanged(async (firebaseUser) => {
-      const currentId = ++callId
+      if (!isMounted) return
 
       setAuthError(null)
 
@@ -51,50 +68,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(true)
         try {
           const res = await api.post<{ data: Employee }>('/api/auth/me')
-          if (currentId !== callId) return
+          if (!isMounted) return
           setEmployee(res.data.data)
         } catch (err: unknown) {
-          if (currentId !== callId) return
+          if (!isMounted) return
           const status = (err as { response?: { status?: number } }).response?.status
           const code   = getApiCode(err)
           setEmployee(null)
           if (status === 404) {
             await auth.signOut()
-            setAuthError('Kontot hittades inte. Kontakta din administratör.')
+            if (isMounted) setAuthError('Kontot hittades inte. Kontakta din administratör.')
           } else if (code === 'AUTH_ACCOUNT_INACTIVE') {
             await auth.signOut()
-            setAuthError('Ditt konto är inaktiverat. Kontakta din administratör.')
+            if (isMounted) setAuthError('Ditt konto är inaktiverat. Kontakta din administratör.')
           } else {
             setAuthError('Anslutningsfel. Försök igen.')
           }
+        } finally {
+          if (isMounted) setLoading(false)
         }
       } else {
-        if (currentId !== callId) return
         setEmployee(null)
+        setLoading(false)
       }
-
-      if (currentId !== callId) return
-      setLoading(false)
     })
 
     return () => {
-      callId = Infinity
+      isMounted = false
       unsubscribe()
     }
   }, [])
 
   if (loading) return <LoadingScreen />
 
-  const role = employee?.role ?? null
+  const role        = employee?.role ?? null
+  const isSuperAdmin = role === 'SUPERADMIN'
 
   return (
     <AuthContext.Provider value={{
       employee,
       loading,
-      isAdmin:      role === 'ADMIN' || role === 'SUPERADMIN',
-      isSuperAdmin: role === 'SUPERADMIN',
-      can:          buildCan(role),
+      isAdmin:         role === 'ADMIN' || role === 'SUPERADMIN',
+      isSuperAdmin,
+      can:             buildCan(role),
+      features:        employee?.features ?? DEFAULT_FEATURES,
       authError,
+      refreshEmployee,
     }}>
       {children}
     </AuthContext.Provider>

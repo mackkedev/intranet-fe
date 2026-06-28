@@ -126,7 +126,7 @@ function CandidateModal({
 
         <div>
           <label className="field-label">Steg</label>
-          <select value={stage} onChange={e => setStage(Number(e.target.value))} className="field-input">
+          <select value={stage} onChange={e => setStage(Number(e.target.value))} className="field-select">
             {LANES.map(l => (
               <option key={l.id} value={l.id}>{l.label}</option>
             ))}

@@ -96,7 +96,7 @@ export function AddClientModal({ onClose }: Props) {
           </div>
           <div>
             <label className="field-label">Status</label>
-            <select {...register('status')} className="field-input">
+            <select {...register('status')} className="field-select">
               <option value="ACTIVE">Aktiv</option>
               <option value="PROSPECT">Prospect</option>
             </select>

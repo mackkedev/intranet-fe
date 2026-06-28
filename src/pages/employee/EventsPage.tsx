@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { useEvents } from '@/hooks/useEvents'
@@ -153,9 +153,10 @@ interface PopoverProps {
   onClose:       () => void
   onEdit:        (id: string) => void
   onDelete:      (id: string) => void
+  onAdminDetail: (id: string) => void
 }
 
-function EventPopover({ event, isAdmin, onClose, onEdit, onDelete }: PopoverProps) {
+function EventPopover({ event, isAdmin, onClose, onEdit, onDelete, onAdminDetail }: PopoverProps) {
   const startTimeStr = event.allDay ? '08:00' : (event.startTime ?? null)
   const endTimeStr   = event.allDay ? '17:00' : (event.endTime ?? null)
 
@@ -233,6 +234,9 @@ function EventPopover({ event, isAdmin, onClose, onEdit, onDelete }: PopoverProp
         {/* Admin actions */}
         {isAdmin && (
           <div className="flex items-center gap-2 mt-4 pt-3 border-t border-subtle">
+            <Button variant="secondary" size="sm" onClick={() => onAdminDetail(event.id)}>
+              Detaljerad vy
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => onEdit(event.id)}>
               Redigera
             </Button>
@@ -325,9 +329,17 @@ function MobileEventList({ events, onSelect }: { events: EventDto[]; onSelect: (
 // ── Page ───────────────────────────────────────────────────────
 
 export function EventsPage() {
-  const navigate    = useNavigate()
-  const { isAdmin } = useAuth()
-  const [currentMonth, setCurrentMonth]   = useState(new Date(today.getFullYear(), today.getMonth(), 1))
+  const navigate       = useNavigate()
+  const { isAdmin }    = useAuth()
+  const [searchParams] = useSearchParams()
+  const [currentMonth, setCurrentMonth] = useState(() => {
+    const m = searchParams.get('month')
+    if (m && /^\d{4}-\d{2}$/.test(m)) {
+      const [year, month] = m.split('-').map(Number)
+      return new Date(year, month - 1, 1)
+    }
+    return new Date(today.getFullYear(), today.getMonth(), 1)
+  })
   const [selectedEvent, setSelectedEvent] = useState<EventDto | null>(null)
   const [deleteTarget, setDeleteTarget]   = useState<string | null>(null)
   const [attendingOnly, setAttendingOnly] = useState(false)
@@ -424,7 +436,7 @@ export function EventsPage() {
                           {/* Day number */}
                           <div className="flex justify-center mb-0.5">
                             {today_cell ? (
-                              <span className="w-5 h-5 rounded-full bg-purple flex items-center justify-center text-white text-xs">
+                              <span className="w-5 h-5 rounded-full bg-purple-bg border border-purple/50 flex items-center justify-center text-purple-light text-xs">
                                 {date.getDate()}
                               </span>
                             ) : (
@@ -519,6 +531,7 @@ export function EventsPage() {
           onClose={() => setSelectedEvent(null)}
           onEdit={handleEdit}
           onDelete={handleDelete}
+          onAdminDetail={id => { setSelectedEvent(null); navigate(`/admin/events/${id}`) }}
         />
       )}
 
@@ -529,6 +542,7 @@ export function EventsPage() {
           onClose={() => setDeleteTarget(null)}
         />
       )}
+
     </>
   )
 }

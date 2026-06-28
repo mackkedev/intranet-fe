@@ -17,6 +17,15 @@ export function useEvents(from?: string, to?: string, attending?: boolean) {
   })
 }
 
+export function useEvent(id: string) {
+  return useQuery({
+    queryKey: ['events', id],
+    queryFn:  () =>
+      api.get<ApiResponse<EventDto>>(`/api/events/${id}`).then(r => r.data.data),
+    enabled: !!id,
+  })
+}
+
 export function useCreateEvent() {
   const qc = useQueryClient()
   return useMutation({

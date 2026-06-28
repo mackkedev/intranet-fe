@@ -1,41 +1,44 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
+import type { EmployeeHardware, CreateHardwareRequest, ApiResponse } from '@/types'
 
-export interface HardwareItem {
-  id:        string
-  name:      string
-  createdAt: string
-}
-
-export function useHardware(employeeId: string) {
-  return useQuery<HardwareItem[]>({
+export function useEmployeeHardware(employeeId: string) {
+  return useQuery({
     queryKey: ['hardware', employeeId],
-    queryFn: () =>
-      api.get(`/api/employees/${employeeId}/hardware`)
+    queryFn:  () =>
+      api.get<ApiResponse<EmployeeHardware[]>>(`/api/employees/${employeeId}/hardware`)
          .then(r => r.data.data),
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
+    enabled: !!employeeId,
   })
 }
 
 export function useAddHardware(employeeId: string) {
   const qc = useQueryClient()
-  return useMutation<HardwareItem, Error, string>({
-    mutationFn: (name: string) =>
-      api.post(`/api/employees/${employeeId}/hardware`, { name })
+  return useMutation({
+    mutationFn: (data: CreateHardwareRequest) =>
+      api.post<ApiResponse<EmployeeHardware>>(`/api/employees/${employeeId}/hardware`, data)
          .then(r => r.data.data),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ['hardware', employeeId] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['hardware', employeeId] }),
   })
 }
 
-export function useRemoveHardware(employeeId: string) {
+export function useUpdateHardware(employeeId: string, hardwareId: string) {
   const qc = useQueryClient()
-  return useMutation<void, Error, string>({
+  return useMutation({
+    mutationFn: (data: CreateHardwareRequest) =>
+      api.put<ApiResponse<EmployeeHardware>>(
+        `/api/employees/${employeeId}/hardware/${hardwareId}`,
+        data,
+      ).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['hardware', employeeId] }),
+  })
+}
+
+export function useDeleteHardware(employeeId: string) {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: (hardwareId: string) =>
-      api.delete(`/api/employees/${employeeId}/hardware/${hardwareId}`)
-         .then(r => r.data.data),
-    onSuccess: () =>
-      qc.invalidateQueries({ queryKey: ['hardware', employeeId] }),
+      api.delete(`/api/employees/${employeeId}/hardware/${hardwareId}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['hardware', employeeId] }),
   })
 }

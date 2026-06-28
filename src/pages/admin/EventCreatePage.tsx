@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { format } from 'date-fns'
 import { useForm, useWatch, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -27,6 +28,8 @@ const schema = z.object({
 })
 
 type FormData = z.infer<typeof schema>
+
+const todayIso = format(new Date(), 'yyyy-MM-dd')
 
 export function EventCreatePage() {
   const { id }        = useParams<{ id: string }>()
@@ -134,6 +137,7 @@ export function EventCreatePage() {
                   <DatePicker
                     value={field.value ?? ''}
                     onChange={field.onChange}
+                    min={todayIso}
                     placeholder="Välj startdatum"
                     className={clsx(errors.eventDate && 'ring-1 ring-danger rounded')}
                   />

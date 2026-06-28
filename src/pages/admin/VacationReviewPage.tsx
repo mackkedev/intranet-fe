@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, Fragment } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns'
 import { sv } from 'date-fns/locale'
@@ -55,11 +56,88 @@ function StatCard({ label, value, valueClass, active, onClick }: StatCardProps) 
 function SkeletonRow() {
   return (
     <tr className="border-b border-subtle">
-      {[28, 32, 24, 16, 20, 16, 20].map((w, i) => (
+      {[28, 32, 24, 16, 20, 16, 20, 4].map((w, i) => (
         <td key={i} className="px-4 py-3">
           <div className="h-3 rounded bg-bg-hover animate-pulse" style={{ width: `${w * 4}px` }} />
         </td>
       ))}
+    </tr>
+  )
+}
+
+// ── Chevron icon ───────────────────────────────────────────────
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+    >
+      <path fillRule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clipRule="evenodd" />
+    </svg>
+  )
+}
+
+// ── Balance breakdown row ──────────────────────────────────────
+
+function BalanceRow({ v }: { v: VacationDto }) {
+  const used      = v.usedDays      ?? 0
+  const total     = v.totalDays     ?? 25
+  const remaining = v.remainingDays ?? 0
+
+  const fillPct  = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0
+
+  const barColor  = remaining > 10 ? 'bg-success'  : remaining >= 1 ? 'bg-warning'  : 'bg-danger'
+  const textColor = remaining > 10 ? 'text-success' : remaining >= 1 ? 'text-warning' : 'text-danger'
+
+  return (
+    <tr className="border-b border-subtle bg-bg">
+      <td colSpan={8} className="px-6 py-4">
+        <div className="space-y-3">
+          {/* Balance bar */}
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-text-3">Semestersaldo {v.startDate.slice(0, 4)}</p>
+            <div className="h-2 w-full rounded-full bg-bg-hover overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${barColor}`}
+                style={{ width: `${fillPct}%` }}
+              />
+            </div>
+            <div className="flex items-center gap-4 text-xs text-text-3">
+              <span>Uttagna: <span className="text-text-2 font-medium">{used} av {total} dagar</span></span>
+              {v.status === 'PENDING' && (
+                <span>Denna ansökan: <span className="text-text-2 font-medium">{v.daysCount} dagar</span></span>
+              )}
+              <span>Kvarstår: <span className={`font-medium ${textColor}`}>{remaining} dagar</span></span>
+            </div>
+          </div>
+
+          {/* Employee's request note */}
+          {v.reason && (
+            <div className="border-l-2 border-subtle pl-3">
+              <p className="text-[11px] font-medium text-text-3 uppercase tracking-wide mb-0.5">Meddelande</p>
+              <p className="text-xs text-text-2 italic">"{v.reason}"</p>
+            </div>
+          )}
+
+          {/* Rejection reason */}
+          {v.status === 'REJECTED' && v.rejectionReason && (
+            <div className="border-l-2 border-danger pl-3">
+              <p className="text-[11px] font-medium text-danger uppercase tracking-wide mb-0.5">Avvisningskommentar</p>
+              <p className="text-xs text-danger italic">"{v.rejectionReason}"</p>
+            </div>
+          )}
+
+          {/* Rejected but no reason given */}
+          {v.status === 'REJECTED' && !v.rejectionReason && (
+            <div className="border-l-2 border-danger/40 pl-3">
+              <p className="text-[11px] text-danger/60 italic">Ingen avvisningskommentar angavs.</p>
+            </div>
+          )}
+        </div>
+      </td>
     </tr>
   )
 }
@@ -115,8 +193,8 @@ function VacChip({ v }: { v: VacationDto }) {
     <span className={[
       'block w-full px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-tight truncate',
       pending
-        ? 'bg-amber-900/60 text-amber-300'
-        : 'bg-emerald-900/60 text-emerald-300',
+        ? 'bg-warning-bg text-warning'
+        : 'bg-success-bg text-success',
     ].join(' ')}>
       {shortName(v.employeeName)}
     </span>
@@ -217,7 +295,7 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
             {popup.vacations.map(v => (
               <div key={v.id} className="flex items-center gap-2.5 px-3 py-1.5">
                 <Avatar name={v.employeeName} avatarUrl={v.employeeAvatarUrl} size="sm" />
-                <span className={`text-sm font-medium truncate ${v.status === 'PENDING' ? 'text-amber-300' : 'text-text-1'}`}>
+                <span className={`text-sm font-medium truncate ${v.status === 'PENDING' ? 'text-warning' : 'text-text-1'}`}>
                   {shortName(v.employeeName)}
                 </span>
               </div>
@@ -272,7 +350,7 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
                       {/* Date number */}
                       <div className="flex justify-center mb-1">
                         {isToday(date) ? (
-                          <span className="w-5 h-5 rounded-full bg-purple flex items-center justify-center text-white text-xs">
+                          <span className="w-5 h-5 rounded-full bg-purple-bg border border-purple/50 flex items-center justify-center text-purple-light text-xs">
                             {date.getDate()}
                           </span>
                         ) : (
@@ -306,11 +384,11 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
           <div className="flex items-center justify-between gap-4 pt-1 flex-wrap">
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-900/60 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-success shrink-0" />
                 <span className="text-xs text-text-3">Godkänd</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-900/60 shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-warning shrink-0" />
                 <span className="text-xs text-text-3">Väntande</span>
               </div>
             </div>
@@ -350,13 +428,33 @@ function VacationCalendar({ pendingSummaryCount }: { pendingSummaryCount: number
 
 // ── Page ───────────────────────────────────────────────────────
 
+type StatusFilter = 'all' | 'PENDING' | 'APPROVED' | 'REJECTED'
+
 export function VacationReviewPage() {
   const { can }        = useAuth()
+  const [searchParams] = useSearchParams()
   const [tab,          setTab]         = useState<Tab>('requests')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const s = searchParams.get('status')
+    return (s === 'PENDING' || s === 'APPROVED' || s === 'REJECTED') ? s : 'all'
+  })
   const [reviewTarget, setReviewTarget] = useState<{ vacation: VacationDto; action: 'approve' | 'reject' } | null>(null)
+  const [expanded,     setExpanded]     = useState<Set<string>>(new Set())
+
+  function toggleExpanded(id: string) {
+    setExpanded(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
 
   const { data: vacations, isLoading } = useAllVacations()
   const { data: summary } = useVacationSummary()
+
+  const filteredVacations = statusFilter === 'all'
+    ? vacations
+    : vacations?.filter(v => v.status === statusFilter)
 
   return (
     <>
@@ -388,9 +486,9 @@ export function VacationReviewPage() {
           <>
             {/* Stat cards */}
             <div className="grid grid-cols-3 gap-3">
-              <StatCard label="Väntar"  value={summary?.pending}  valueClass="text-warning" active={false} onClick={() => {}} />
-              <StatCard label="Godkänd" value={summary?.approved} valueClass="text-success" active={false} onClick={() => {}} />
-              <StatCard label="Avvisad" value={summary?.rejected} valueClass="text-danger"  active={false} onClick={() => {}} />
+              <StatCard label="Väntar"  value={summary?.pending}  valueClass="text-warning" active={statusFilter === 'PENDING'}  onClick={() => setStatusFilter(f => f === 'PENDING'  ? 'all' : 'PENDING')} />
+              <StatCard label="Godkänd" value={summary?.approved} valueClass="text-success" active={statusFilter === 'APPROVED'} onClick={() => setStatusFilter(f => f === 'APPROVED' ? 'all' : 'APPROVED')} />
+              <StatCard label="Avvisad" value={summary?.rejected} valueClass="text-danger"  active={statusFilter === 'REJECTED'} onClick={() => setStatusFilter(f => f === 'REJECTED' ? 'all' : 'REJECTED')} />
             </div>
 
             {/* Table */}
@@ -406,6 +504,7 @@ export function VacationReviewPage() {
                       <th className="px-4 py-3 text-xs font-medium text-text-3">Inskickad</th>
                       <th className="px-4 py-3 text-xs font-medium text-text-3">Status</th>
                       <th className="px-4 py-3 text-xs font-medium text-text-3">Åtgärder</th>
+                      <th className="px-4 py-3 w-8" />
                     </tr>
                   </thead>
                   <tbody>
@@ -413,7 +512,7 @@ export function VacationReviewPage() {
                   </tbody>
                 </table>
               </div>
-            ) : !vacations?.length ? (
+            ) : !filteredVacations?.length ? (
               <EmptyState
                 title="Inga ledighetsansökningar"
                 description="Ansökningar från anställda visas här."
@@ -430,55 +529,68 @@ export function VacationReviewPage() {
                       <th className="px-4 py-3 text-xs font-medium text-text-3">Inskickad</th>
                       <th className="px-4 py-3 text-xs font-medium text-text-3">Status</th>
                       <th className="px-4 py-3 text-xs font-medium text-text-3">Åtgärder</th>
+                      <th className="px-4 py-3 w-8" />
                     </tr>
                   </thead>
                   <motion.tbody variants={tbodyVariants} initial="hidden" animate="show">
-                    {vacations.map(v => (
-                      <motion.tr key={v.id} variants={rowVariants} className="border-b border-subtle last:border-0 hover:bg-bg-hover transition-colors">
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <Avatar name={v.employeeName} avatarUrl={v.employeeAvatarUrl} size="sm" />
-                            <span className="text-text-1 font-medium truncate max-w-[140px]">{v.employeeName}</span>
-                          </div>
-                        </td>
-                        <td className="pl-4 pr-0 py-3 text-text-2 w-52 whitespace-nowrap">
-                          {formatDateRange(v.startDate, v.endDate)}
-                        </td>
-                        <td className="pl-1 pr-4 py-3 text-text-2">
-                          {v.reason ?? '—'}
-                        </td>
-                        <td className="px-4 py-3 text-text-2">
-                          {v.daysCount} dag{v.daysCount !== 1 ? 'ar' : ''}
-                        </td>
-                        <td className="px-4 py-3 text-text-3 whitespace-nowrap">
-                          {formatShortDate(v.createdAt)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <StatusBadge status={v.status} />
-                        </td>
-                        <td className="px-4 py-3">
-                          {v.status === 'PENDING' && can.approveVacation ? (
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => setReviewTarget({ vacation: v, action: 'approve' })}
-                                className="text-xs font-medium text-success hover:underline"
-                              >
-                                Godkänn
-                              </button>
-                              <span className="text-text-3">·</span>
-                              <button
-                                onClick={() => setReviewTarget({ vacation: v, action: 'reject' })}
-                                className="text-xs font-medium text-danger hover:underline"
-                              >
-                                Avvisa
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-text-3">{v.reviewedBy ?? '—'}</span>
-                          )}
-                        </td>
-                      </motion.tr>
-                    ))}
+                    {filteredVacations.map(v => {
+                      const isOpen = expanded.has(v.id)
+                      return (
+                        <Fragment key={v.id}>
+                          <motion.tr
+                            variants={rowVariants}
+                            className="border-b border-subtle hover:bg-bg-hover transition-colors cursor-pointer"
+                            onClick={() => toggleExpanded(v.id)}
+                          >
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                <Avatar name={v.employeeName} avatarUrl={v.employeeAvatarUrl} size="sm" />
+                                <span className="text-text-1 font-medium truncate max-w-[140px]">{v.employeeName}</span>
+                              </div>
+                            </td>
+                            <td className="pl-4 pr-0 py-3 text-text-2 w-52 whitespace-nowrap">
+                              {formatDateRange(v.startDate, v.endDate)}
+                            </td>
+                            <td className="pl-1 pr-4 py-3 text-text-2">
+                              {v.reason ?? '—'}
+                            </td>
+                            <td className="px-4 py-3 text-text-2">
+                              {v.daysCount} dag{v.daysCount !== 1 ? 'ar' : ''}
+                            </td>
+                            <td className="px-4 py-3 text-text-3 whitespace-nowrap">
+                              {formatShortDate(v.createdAt)}
+                            </td>
+                            <td className="px-4 py-3">
+                              <StatusBadge status={v.status} />
+                            </td>
+                            <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
+                              {v.status === 'PENDING' && can.approveVacation ? (
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    onClick={() => setReviewTarget({ vacation: v, action: 'approve' })}
+                                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-success/10 text-success hover:bg-success/20 transition-colors"
+                                  >
+                                    Godkänn
+                                  </button>
+                                  <button
+                                    onClick={() => setReviewTarget({ vacation: v, action: 'reject' })}
+                                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-danger/10 text-danger hover:bg-danger/20 transition-colors"
+                                  >
+                                    Avvisa
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-text-3">{v.reviewedBy ?? '—'}</span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-text-3">
+                              <Chevron open={isOpen} />
+                            </td>
+                          </motion.tr>
+                          {isOpen && <BalanceRow v={v} />}
+                        </Fragment>
+                      )
+                    })}
                   </motion.tbody>
                 </table>
               </div>

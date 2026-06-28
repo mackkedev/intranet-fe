@@ -35,3 +35,27 @@ export function useEndAssignment() {
     },
   })
 }
+
+export function useExtendAssignment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, endDate }: { id: string; endDate: string }) =>
+      api.patch<ApiResponse<unknown>>(`/api/assignments/${id}/extend`, { endDate })
+         .then(r => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['placements'] })
+    },
+  })
+}
+
+export function useUpdateHourlyRate() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, hourlyRate }: { id: string; hourlyRate: number }) =>
+      api.patch<ApiResponse<unknown>>(`/api/assignments/${id}/hourly-rate`, hourlyRate)
+         .then(r => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['placements'] })
+    },
+  })
+}

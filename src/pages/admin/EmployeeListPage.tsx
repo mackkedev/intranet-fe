@@ -1,14 +1,24 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, NavLink } from 'react-router-dom'
 import { format } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { motion } from 'framer-motion'
 import { useEmployees } from '@/hooks/useEmployees'
+import { useAuth } from '@/context/AuthContext'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState, Button } from '@/components/ui'
 import { InviteEmployeeModal } from '@/components/employees/InviteEmployeeModal'
 
 import type { Employee } from '@/types'
+
+function tabClass({ isActive }: { isActive: boolean }) {
+  return (
+    'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ' +
+    (isActive
+      ? 'border-text-1 text-text-1'
+      : 'border-transparent text-text-3 hover:text-text-2')
+  )
+}
 
 const prefersReduced = typeof window !== 'undefined'
   ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -49,6 +59,7 @@ export function EmployeeListPage() {
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(false)
 
+  const { isSuperAdmin } = useAuth()
   const { data: employees, isLoading } = useEmployees()
 
   const filtered = (employees ?? []).filter(e => {
@@ -63,7 +74,17 @@ export function EmployeeListPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-text-1">Anställda</h1>
-          <Button onClick={() => setModal(true)}>Bjud in anställd</Button>
+          {isSuperAdmin && <Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
+        </div>
+
+        {/* Tab bar */}
+        <div className="flex gap-1 border-b border-subtle">
+          <NavLink to="/admin/employees" end className={tabClass}>
+            Anställda
+          </NavLink>
+          <NavLink to="/admin/practical-info" className={tabClass}>
+            Praktisk info
+          </NavLink>
         </div>
 
         {/* Search */}
@@ -91,7 +112,7 @@ export function EmployeeListPage() {
           <EmptyState
             title="Inga anställda ännu"
             description="Bjud in din första teammedlem för att komma igång."
-            action={<Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
+            action={isSuperAdmin ? <Button onClick={() => setModal(true)}>Bjud in anställd</Button> : undefined}
           />
         ) : !filtered.length && query ? (
           <EmptyState
@@ -150,7 +171,7 @@ export function EmployeeListPage() {
                       <td className="px-4 py-3">
                         <span className={
                           emp.role === 'SUPERADMIN'
-                            ? 'text-xs px-2 py-0.5 rounded-full font-medium bg-amber-900/40 text-amber-300 border border-amber-500/20'
+                            ? 'badge-superadmin'
                             : emp.role === 'ADMIN'
                             ? 'text-xs px-2 py-0.5 rounded-full font-medium bg-purple-bg text-purple-light border border-purple/20'
                             : 'text-xs px-2 py-0.5 rounded-full font-medium bg-bg-hover text-text-2 border border-subtle'

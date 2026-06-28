@@ -11,16 +11,32 @@ export interface BoardComment {
   createdAt:  string
 }
 
+export interface TaskDto {
+  id:        string
+  title:     string
+  completed: boolean
+  createdAt: string
+  cardId:    string
+}
+
+export interface AssigneeDto {
+  id:       string
+  fullName: string
+}
+
 export interface BoardCard {
   id:              string
   title:           string
   text:            string
   category:        string
-  assignedTo:      string | null
+  url:             string | null
+  assignees:       AssigneeDto[]
+  tags:            string[]
   position:        number
   createdAt:       string
   comments:        BoardComment[]
   attachmentCount: number
+  tasks:           TaskDto[]
 }
 
 export interface CardAttachmentDto {
@@ -116,8 +132,13 @@ export function useDeleteColumn() {
 export function useCreateCard() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ columnId, title, text, category, assignedTo, position }: { columnId: string; title: string; text: string; category: string; assignedTo: string | null; position: number }) =>
-      api.post<ApiResponse<BoardCard>>(`/api/columns/${columnId}/cards`, { title, text, category, assignedTo, position }).then(r => r.data.data),
+    mutationFn: ({ columnId, title, text, category, url, assigneeIds, tags, position }: {
+      columnId: string; title: string; text: string; category: string; url: string | null
+      assigneeIds: string[]; tags: string[]; position: number
+    }) =>
+      api.post<ApiResponse<BoardCard>>(`/api/columns/${columnId}/cards`, {
+        title, text, category, url, assigneeIds, tags, position,
+      }).then(r => r.data.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
   })
 }
@@ -125,12 +146,13 @@ export function useCreateCard() {
 export function useUpdateCard() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ columnId, cardId, title, text, category, assignedTo, position, targetColumnId }: {
+    mutationFn: ({ columnId, cardId, title, text, category, url, assigneeIds, tags, position, targetColumnId }: {
       columnId: string; cardId: string; title: string; text: string
-      category: string; assignedTo: string | null; position: number; targetColumnId?: string
+      category: string; url: string | null; assigneeIds: string[]; tags: string[]
+      position: number; targetColumnId?: string
     }) =>
       api.put<ApiResponse<BoardCard>>(`/api/columns/${columnId}/cards/${cardId}`, {
-        title, text, category, assignedTo, position,
+        title, text, category, url, assigneeIds, tags, position,
         columnId: targetColumnId ?? columnId,
       }).then(r => r.data.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
@@ -197,6 +219,35 @@ export function useCreateComment() {
   return useMutation({
     mutationFn: ({ cardId, text }: { cardId: string; text: string }) =>
       api.post<ApiResponse<BoardComment>>(`/api/cards/${cardId}/comments`, { text }).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+// ── Task mutations ─────────────────────────────────────────────
+
+export function useCreateTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, title }: { cardId: string; title: string }) =>
+      api.post<ApiResponse<TaskDto>>(`/api/cards/${cardId}/tasks`, { title }).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+export function useToggleTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, taskId, completed }: { cardId: string; taskId: string; completed: boolean }) =>
+      api.patch<ApiResponse<TaskDto>>(`/api/cards/${cardId}/tasks/${taskId}`, { completed }).then(r => r.data.data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
+  })
+}
+
+export function useDeleteTask() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ cardId, taskId }: { cardId: string; taskId: string }) =>
+      api.delete(`/api/cards/${cardId}/tasks/${taskId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['boards'] }),
   })
 }

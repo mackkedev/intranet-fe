@@ -1,34 +1,62 @@
 // ── Employee ──────────────────────────────────────────────────
-export type Role = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
+export type Role            = 'SUPERADMIN' | 'ADMIN' | 'EMPLOYEE'
+export type SalaryForm      = 'MAN' | 'TIM'
+export type ThemePreference = 'LIGHT' | 'DARK' | 'SYSTEM'
+export type FeatureKey      = 'vacation' | 'timeReport'
+
+export interface EmployeeFeatures {
+  vacation:   boolean
+  timeReport: boolean
+}
+
+export interface OnboardingInfo {
+  allergies:     string | null
+  tShirtSize:    string | null
+  dietaryPrefs:  string | null
+  hoodieSize:    string | null
+  drinksAlcohol: boolean | null
+}
 
 export interface Employee {
-  id:                string
-  email:             string
-  role:              Role
-  isActive:          boolean
-  terminationDate:   string | null
-  employmentEndDate: string | null
-  createdAt:         string
-  profile:           EmployeeProfile | null
+  id:                     string
+  email:                  string
+  role:                   Role
+  isActive:               boolean
+  terminationDate:        string | null
+  employmentEndDate:      string | null
+  createdAt:              string
+  profile:                EmployeeProfile | null
+  salaryForm:             SalaryForm | null
+  fortnoxEmployeeId:      string | null
+  fortnoxCreateError:     string | null
+  theme:                  ThemePreference | null
+  features?:              EmployeeFeatures
+  onboardingFormComplete: boolean
 }
 
 export interface EmployeeProfile {
-  firstName:        string
-  lastName:         string
-  phone:            string | null
-  address:          string | null
-  emergencyContact: string | null
-  avatarUrl:        string | null
-  startDate:        string | null
-  birthDate:        string | null
-  jobTitle:         string | null
+  firstName:          string
+  lastName:           string
+  phone:              string | null
+  address:            string | null
+  emergencyContact:   string | null
+  avatarUrl:          string | null
+  startDate:          string | null
+  birthDate:          string | null
+  jobTitle:           string | null
+  fortnoxEmployeeId:  string | null
 }
 
-export interface BankInfo {
-  bankName:       string
-  accountNumber:  string
-  clearingNumber: string
+export interface InviteEmployeeRequest {
+  firstName:       string
+  lastName:        string
+  email:           string
+  jobTitle?:       string
+  role:            'ADMIN' | 'EMPLOYEE'
+  salaryForm:      SalaryForm
+  employmentDate:  string | null
 }
+
 
 export interface Education {
   id:          string
@@ -71,6 +99,9 @@ export interface VacationDto {
   reviewedBy:       string | null
   reviewedAt:       string | null
   createdAt:        string
+  usedDays:         number
+  remainingDays:    number
+  totalDays:        number
 }
 
 export interface VacationSummaryDto {
@@ -88,6 +119,24 @@ export interface SubmitVacationRequest {
 export interface ReviewVacationRequest {
   approved:        boolean
   rejectionReason?: string | null
+}
+
+// ── Notes ─────────────────────────────────────────────────────
+export interface NoteDto {
+  id:                 string
+  content:            string
+  createdAt:          string
+  createdByName:      string
+  createdByAvatarUrl: string | null
+  taggedEmployeeId:   string | null
+  taggedEmployeeName: string | null
+}
+
+export interface CreateNoteRequest {
+  entityType:        'CLIENT' | 'EMPLOYEE'
+  entityId:          string
+  content:           string
+  taggedEmployeeId?: string | null
 }
 
 // ── Skills ────────────────────────────────────────────────────
@@ -130,14 +179,15 @@ export interface Assignment {
 }
 
 export interface ClientDto {
-  id:           string
-  companyName:  string
-  contactName:  string | null
-  contactEmail: string | null
-  phone:        string | null
-  orgNumber:    string | null
-  status:       'ACTIVE' | 'PROSPECT' | 'INACTIVE'
-  createdAt:    string
+  id:                    string
+  companyName:           string
+  contactName:           string | null
+  contactEmail:          string | null
+  phone:                 string | null
+  orgNumber:             string | null
+  status:                'ACTIVE' | 'PROSPECT' | 'INACTIVE'
+  fortnoxCustomerNumber: string | null
+  createdAt:             string
 }
 
 export interface NewClientDto {
@@ -156,15 +206,17 @@ export interface CreateAssignmentRequest {
   projectName: string
   startDate:   string
   endDate?:    string
+  hourlyRate:  number
 }
 
 export interface UpdateClientRequest {
-  companyName:  string
-  contactName:  string | null
-  contactEmail: string | null
-  phone:        string | null
-  orgNumber:    string | null
-  status:       'ACTIVE' | 'PROSPECT' | 'INACTIVE'
+  companyName:           string
+  contactName:           string | null
+  contactEmail:          string | null
+  phone:                 string | null
+  orgNumber:             string | null
+  status:                'ACTIVE' | 'PROSPECT' | 'INACTIVE'
+  fortnoxCustomerNumber: string | null
 }
 
 // ── Placements ────────────────────────────────────────────────
@@ -181,6 +233,7 @@ export interface AssignmentDto {
   startDate:   string
   endDate:     string | null
   status:      'ACTIVE' | 'ENDING_SOON' | 'ENDED'
+  hourlyRate:  number | null
 }
 
 export interface ClientGroupDto {
@@ -284,7 +337,7 @@ export interface CreateEventRequest {
 }
 
 // ── Categories ────────────────────────────────────────────────
-export type CategoryType = 'NEWS' | 'FAQ'
+export type CategoryType = 'NEWS' | 'FAQ' | 'EVENT'
 
 export interface Category {
   id:        string
@@ -296,6 +349,12 @@ export interface Category {
 export interface CreateCategoryRequest {
   name: string
   type: CategoryType
+}
+
+export interface OnboardingSettings {
+  welcomeMessage:           string | null
+  requireProfileCompletion: boolean
+  checklistItems:           string[]
 }
 
 // ── FAQ ───────────────────────────────────────────────────────
@@ -322,6 +381,22 @@ export interface EventRsvpDto {
   goingCount:  number
   maybeCount:  number
   notGoingCount: number
+}
+
+export interface EventAttendeeDto {
+  id:            string
+  name:          string
+  avatarUrl:     string | null
+  dietaryPrefs:  string | null
+  allergies:     string | null
+  drinksAlcohol: boolean | null
+}
+
+export interface EventAttendeesDto {
+  going:        EventAttendeeDto[]
+  maybe:        EventAttendeeDto[]
+  notGoing:     EventAttendeeDto[]
+  notResponded: EventAttendeeDto[]
 }
 
 // ── Candidate pipeline ────────────────────────────────────────
@@ -354,6 +429,102 @@ export interface PatchCandidateRequest {
   stage?: number
 }
 
+// ── Time Reports ──────────────────────────────────────────────
+export type DayType =
+  | 'NORMAL'
+  | 'INTERNAL'
+  | 'SICK'
+  | 'VACATION'
+  | 'VAB'
+  | 'PARENTAL'
+  | 'PATERNITY'
+  | 'LEAVE'
+  | 'PERMISSION'
+  | 'RED_DAY'
+export type InternalType = 'CONFERENCE' | 'EDUCATION' | 'MEETING'
+export type TimeReportStatus = 'DRAFT' | 'LOCKED'
+
+export interface TimeEntryDto {
+  id:           string
+  entryDate:    string
+  hours:        number
+  dayType:      DayType
+  internalType: InternalType | null
+  note:         string | null
+}
+
+export interface TimeReportDto {
+  id:                   string
+  employeeId:           string
+  employeeName:         string
+  employeeInitials:     string
+  fortnoxArticleNumber: number
+  year:                 number
+  month:                number
+  status:               TimeReportStatus
+  totalHours:           number | null
+  billableHours:        number | null
+  lockedAt:             string | null
+  fortnoxInvoiceId:     string | null
+  sentToFortnoxAt:      string | null
+  salarySubmittedAt:    string | null
+  salarySubmitError:    string | null
+  internalHours:        number | null
+  entries:              TimeEntryDto[]
+}
+
+export interface EntryInput {
+  entryDate:    string
+  hours:        number
+  dayType:      DayType
+  internalType: InternalType | null
+  note?:        string
+}
+
+export interface UpdateEntriesRequest {
+  entries: EntryInput[]
+}
+
+export interface PayrollSummaryDto {
+  reportId:             string | null
+  employeeId:           string
+  fullName:             string
+  initials:             string
+  fortnoxArticleNumber: number
+  jobTitle:             string | null
+  billableHours:        number | null
+  internalHours:        number | null
+  sickHours:            number | null
+  vabHours:             number | null
+  totalAbsenceHours:    number | null
+  hourlyRate:           number | null
+  totalAmount:          number | null
+  status:               TimeReportStatus | 'MISSING'
+  fortnoxInvoiceId:     string | null
+  sentToFortnoxAt:      string | null
+  salarySubmittedAt:    string | null
+  salarySubmitError:    string | null
+}
+
+export interface MonthSummaryDto {
+  year:            number
+  month:           number
+  employees:       PayrollSummaryDto[]
+  lockedEmployees: PayrollSummaryDto[]
+  lockedCount:     number
+  draftCount:      number
+  missingCount:    number
+  totalAmount:     number
+}
+
+export interface FortnoxConnectionDto {
+  connected:        boolean
+  organisationName: string | null
+  connectedAt:      string | null
+  tokenExpiresAt:   string | null
+  scope:            string | null
+}
+
 // ── API responses ─────────────────────────────────────────────
 export interface ApiResponse<T> {
   success: boolean
@@ -367,4 +538,20 @@ export interface PageResponse<T> {
   totalPages:    number
   page:          number
   size:          number
+}
+
+// ── Hardware ───────────────────────────────────────────────────
+export interface EmployeeHardware {
+  id:           string
+  type:         string
+  name:         string
+  serialNumber: string | null
+  purchaseDate: string | null
+}
+
+export interface CreateHardwareRequest {
+  type:         string
+  name:         string
+  serialNumber: string | null
+  purchaseDate: string | null
 }

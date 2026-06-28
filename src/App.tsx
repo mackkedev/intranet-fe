@@ -1,5 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { ProtectedLayout, AdminLayout } from '@/components/layout/ProtectedLayout'
+import { ProtectedLayout, AdminLayout, SuperAdminLayout, FeatureGuard } from '@/components/layout/ProtectedLayout'
 
 // Public
 import { LoginPage } from '@/pages/LoginPage'
@@ -24,13 +24,17 @@ import { PlacementsPage }       from '@/pages/admin/PlacementsPage'
 import { CrmListPage }          from '@/pages/admin/CrmListPage'
 import { CrmDetailPage }        from '@/pages/admin/CrmDetailPage'
 import { NewsCreatePage }       from '@/pages/admin/NewsCreatePage'
-import { EventCreatePage }      from '@/pages/admin/EventCreatePage'
+import { EventCreatePage }        from '@/pages/admin/EventCreatePage'
+import { EventAdminDetailPage }   from '@/pages/admin/EventAdminDetailPage'
 import { PublishPage }          from '@/pages/admin/PublishPage'
 import { CompetencySearchPage }  from '@/pages/admin/CompetencySearchPage'
 import { CandidatePipelinePage } from '@/pages/admin/CandidatePipelinePage'
 import { BoardsPage }            from '@/pages/admin/BoardsPage'
-import { SuperadminSettingsPage }  from '@/pages/admin/SuperadminSettingsPage'
-import { ContentSettingsPage }       from '@/pages/admin/ContentSettingsPage'
+import { PracticalInfoPage }     from '@/pages/admin/PracticalInfoPage'
+import { TimeReportPage }            from '@/pages/employee/TimeReportPage'
+import { PayrollOverviewPage }       from '@/pages/admin/PayrollOverviewPage'
+import { SettingsPage }              from '@/pages/admin/SettingsPage'
+import { OnboardingFormPage }        from '@/pages/OnboardingFormPage'
 
 export default function App() {
   return (
@@ -45,10 +49,16 @@ export default function App() {
         <Route path="/news"          element={<NewsPage />} />
         <Route path="/news/:id"      element={<NewsDetailPage />} />
         <Route path="/events"        element={<EventsPage />} />
-        <Route path="/vacation"      element={<VacationPage />} />
+        <Route element={<FeatureGuard feature="vacation" />}>
+          <Route path="/vacation" element={<VacationPage />} />
+        </Route>
         <Route path="/profile"       element={<ProfilePage />} />
         <Route path="/profile/edit"  element={<ProfileEditPage />} />
         <Route path="/faq"           element={<FaqPage />} />
+        <Route path="/onboarding"    element={<OnboardingFormPage />} />
+        <Route element={<FeatureGuard feature="timeReport" />}>
+          <Route path="/time-report" element={<TimeReportPage />} />
+        </Route>
 
         {/* Admin only */}
         <Route element={<AdminLayout />}>
@@ -66,10 +76,16 @@ export default function App() {
           <Route path="/admin/news/new"           element={<NewsCreatePage />} />
           <Route path="/admin/news/:id/edit"      element={<NewsCreatePage />} />
           <Route path="/admin/events/new"         element={<EventCreatePage />} />
+          <Route path="/admin/events/:id"         element={<EventAdminDetailPage />} />
           <Route path="/admin/events/:id/edit"    element={<EventCreatePage />} />
           <Route path="/admin/pipeline"            element={<CandidatePipelinePage />} />
-          <Route path="/admin/content"            element={<ContentSettingsPage />} />
-          <Route path="/admin/settings"           element={<SuperadminSettingsPage />} />
+          <Route path="/admin/practical-info"     element={<PracticalInfoPage />} />
+        </Route>
+
+        {/* SuperAdmin only */}
+        <Route element={<SuperAdminLayout />}>
+          <Route path="/superadmin/payroll" element={<PayrollOverviewPage />} />
+          <Route path="/settings"           element={<SettingsPage />} />
         </Route>
       </Route>
 

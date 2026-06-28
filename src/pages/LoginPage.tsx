@@ -98,8 +98,13 @@ export function LoginPage() {
       <div className="w-full max-w-sm relative">
         {/* Logo */}
         <div className="text-center mb-4">
-          <p className="text-6xl font-bold text-white tracking-tight leading-none">NETLER</p>
-          <h1 className="text-3xl font-semibold text-text-1 mt-2">
+          <div className="inline-flex items-center gap-4 justify-center">
+            <svg viewBox="0 0 290 191" className="h-12 w-auto text-text-1 shrink-0" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+              <path d="M182.956 190.348C193.824 190.348 204.309 188.802 214.216 186.015L214.215 186.013C214.334 185.98 214.453 185.947 214.572 185.913C258.238 173.992 290.076 137.736 290.076 95.1235C290.076 42.7059 241.983 0.00041527 182.929 0.00041527V33.6652C223.417 33.6652 256.411 61.2717 256.411 95.1235C256.411 124.744 231.116 149.563 197.74 155.333C197.614 155.353 197.487 155.373 197.361 155.392L112.194 0H106.807C102.533 0 98.3149 0.245648 94.1687 0.699893C89.4837 1.20551 84.8913 1.97628 80.4064 2.98284C34.2426 13.5615 0 50.88 0 95.1235C0 147.541 47.9906 190.247 107.146 190.247V156.582C66.5564 156.582 33.6648 128.975 33.6648 95.1235C33.6648 64.0773 61.3514 38.2783 97.2322 34.2854L97.2648 34.3446L182.574 189.575L182.956 190.348Z" />
+            </svg>
+            <p className="text-6xl font-bold text-text-1 tracking-[0.12em] leading-none">NETLER</p>
+          </div>
+          <h1 className="text-3xl font-semibold text-text-1 mt-3">
             intra<span className="text-purple-light">nät</span>
           </h1>
           <p className="text-sm text-text-3 mt-2">Logga in på företagets intranät</p>

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import clsx from 'clsx'
 import { Modal, Button } from '@/components/ui'
 import { BirthDatePicker } from '@/components/ui/BirthDatePicker'
+import { DatePicker } from '@/components/ui/DatePicker'
 import { useUpdateMyProfile, useUpdateEmployeeProfile } from '@/hooks/useEmployees'
 import { FieldError } from '@/components/ui/FieldError'
 import { FormError } from '@/components/ui/FormError'
@@ -120,7 +121,16 @@ export function EditProfileModal({ employee, isAdmin, onClose }: Props) {
         {isAdmin && (
           <div>
             <label className="field-label">Startdatum</label>
-            <input {...register('startDate')} type="date" className="field-input" />
+            <Controller
+              name="startDate"
+              control={control}
+              render={({ field }) => (
+                <DatePicker
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                />
+              )}
+            />
           </div>
         )}
 

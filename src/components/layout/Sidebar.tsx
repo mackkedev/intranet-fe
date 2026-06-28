@@ -1,9 +1,10 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
 import { useReadNews } from '@/context/ReadNewsContext'
 import { useNewsFeed } from '@/hooks/useNews'
 import { auth } from '@/lib/firebase'
+import { Avatar } from '@/components/ui/Avatar'
 import clsx from 'clsx'
 
 function useUnreadNewsCount() {
@@ -155,25 +156,40 @@ function IconFaq() {
 
 // function IconPipeline() — reserved for Kandidatpipeline if re-enabled
 
-function IconContent() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <line x1="8" y1="6" x2="21" y2="6"/>
-      <line x1="8" y1="12" x2="21" y2="12"/>
-      <line x1="8" y1="18" x2="21" y2="18"/>
-      <line x1="3" y1="6" x2="3.01" y2="6"/>
-      <line x1="3" y1="12" x2="3.01" y2="12"/>
-      <line x1="3" y1="18" x2="3.01" y2="18"/>
-    </svg>
-  )
-}
-
-
 function IconSettings() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="3"/>
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </svg>
+  )
+}
+
+function IconClock() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </svg>
+  )
+}
+
+function IconClipboard() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+      <rect x="8" y="2" width="8" height="4" rx="1"/>
+      <line x1="9" y1="12" x2="15" y2="12"/>
+      <line x1="9" y1="16" x2="13" y2="16"/>
+    </svg>
+  )
+}
+
+function IconPayroll() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="5" width="20" height="14" rx="2"/>
+      <line x1="2" y1="10" x2="22" y2="10"/>
     </svg>
   )
 }
@@ -189,12 +205,16 @@ function IconSignOut() {
 // ── Link definitions ───────────────────────────────────────────
 
 const employeeLinks = [
-  { to: '/dashboard', label: 'Startsida',    icon: <IconDashboard /> },
-  { to: '/news',      label: 'Nyheter',      icon: <IconNews />      },
-  { to: '/events',    label: 'Evenemang',    icon: <IconCalendar />  },
-  { to: '/vacation',  label: 'Ledighet',     icon: <IconVacation />  },
-  { to: '/profile',   label: 'Min profil',   icon: <IconProfile />   },
-  { to: '/faq',       label: 'FAQ',          icon: <IconFaq />       },
+  { to: '/dashboard', label: 'Startsida',  icon: <IconDashboard /> },
+  { to: '/news',      label: 'Nyheter',    icon: <IconNews />      },
+  { to: '/events',    label: 'Evenemang',  icon: <IconCalendar />  },
+  { to: '/profile',   label: 'Min profil', icon: <IconProfile />   },
+  { to: '/faq',       label: 'FAQ',        icon: <IconFaq />       },
+]
+
+const superAdminLinks = [
+  { to: '/superadmin/payroll', label: 'Löneunderlag', icon: <IconPayroll />  },
+  { to: '/settings',           label: 'Inställningar', icon: <IconSettings /> },
 ]
 
 const adminLinks = [
@@ -206,20 +226,14 @@ const adminLinks = [
   { to: '/admin/crm',              label: 'CRM',               icon: <IconCRM />           },
   { to: '/admin/boards',           label: 'Boards',            icon: <IconBoards />        },
   { to: '/admin/publish',          label: 'Publicera',         icon: <IconPostNews />      },
-  { to: '/admin/content',          label: 'Innehåll',          icon: <IconContent />       },
   // { to: '/admin/pipeline',         label: 'Kandidatpipeline',  icon: <IconPipeline />      },
 ]
 
 // ── Sidebar ────────────────────────────────────────────────────
 
 export function Sidebar() {
-  const { isAdmin, employee } = useAuth()
-  const navigate                            = useNavigate()
-  const unreadNews                          = useUnreadNewsCount()
-
-  const initials = employee?.profile
-    ? `${employee.profile.firstName[0]}${employee.profile.lastName[0]}`.toUpperCase()
-    : employee?.email[0].toUpperCase() ?? '?'
+  const { isAdmin, isSuperAdmin, employee, features } = useAuth()
+  const unreadNews                                    = useUnreadNewsCount()
 
   const displayName = employee?.profile
     ? `${employee.profile.firstName} ${employee.profile.lastName}`
@@ -228,9 +242,24 @@ export function Sidebar() {
   return (
     <aside className="w-52 bg-sidebar border-r border-subtle flex flex-col shrink-0">
       {/* Logo */}
-      <div className="px-5 py-5 border-b border-subtle">
-        <div className="flex items-baseline">
-          <span className="text-white font-bold text-lg tracking-tight leading-none">intra</span><span className="text-purple-light font-bold text-lg tracking-tight leading-none">NETLER</span>
+      <div className="px-4 py-[14px] border-b border-subtle">
+        <div className="flex items-center gap-2.5">
+          {/* Logomark i cirkel */}
+          <div className="w-9 h-9 rounded-lg bg-purple/20 border border-purple/50 flex items-center justify-center shrink-0">
+            <svg
+              viewBox="0 0 290 191"
+              className="h-5 w-auto sidebar-logo"
+              fill="currentColor"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path d="M182.956 190.348C193.824 190.348 204.309 188.802 214.216 186.015L214.215 186.013C214.334 185.98 214.453 185.947 214.572 185.913C258.238 173.992 290.076 137.736 290.076 95.1235C290.076 42.7059 241.983 0.00041527 182.929 0.00041527V33.6652C223.417 33.6652 256.411 61.2717 256.411 95.1235C256.411 124.744 231.116 149.563 197.74 155.333C197.614 155.353 197.487 155.373 197.361 155.392L112.194 0H106.807C102.533 0 98.3149 0.245648 94.1687 0.699893C89.4837 1.20551 84.8913 1.97628 80.4064 2.98284C34.2426 13.5615 0 50.88 0 95.1235C0 147.541 47.9906 190.247 107.146 190.247V156.582C66.5564 156.582 33.6648 128.975 33.6648 95.1235C33.6648 64.0773 61.3514 38.2783 97.2322 34.2854L97.2648 34.3446L182.574 189.575L182.956 190.348Z" />
+            </svg>
+          </div>
+          {/* Wordmark */}
+          <div className="flex flex-col leading-none gap-[3px] mt-px">
+            <span className="text-[24px] font-semibold text-text-1 tracking-tight">Netler</span>
+            <span className="text-[10px] font-medium text-text-3 tracking-[0.18em]">Intra<span className="text-purple-light">nät</span></span>
+          </div>
         </div>
       </div>
 
@@ -246,6 +275,15 @@ export function Sidebar() {
             badge={to === '/news' && unreadNews > 0 ? unreadNews : undefined}
           />
         ))}
+        {employee && !employee.onboardingFormComplete && (
+          <SidebarItem to="/onboarding" label="Onboarding" icon={<IconClipboard />} />
+        )}
+        {features.vacation && (
+          <SidebarItem to="/vacation" label="Ledighet" icon={<IconVacation />} />
+        )}
+        {features.timeReport && (
+          <SidebarItem to="/time-report" label="Tidrapport" icon={<IconClock />} />
+        )}
 
         {isAdmin && (
           <>
@@ -255,25 +293,22 @@ export function Sidebar() {
             ))}
           </>
         )}
+
+        {isSuperAdmin && (
+          <>
+            <p className="section-label px-5 pt-5 pb-1">Superadmin</p>
+            {superAdminLinks.map(({ to, label, icon }) => (
+              <SidebarItem key={to} to={to} label={label} icon={icon} />
+            ))}
+          </>
+        )}
       </nav>
 
       {/* User footer */}
       <div className="border-t border-subtle px-3 py-3 space-y-1">
-        {/* Inställningar */}
-        <button
-          onClick={() => navigate(isAdmin ? '/admin/settings' : '/profile')}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm text-text-2
-                     hover:bg-bg-hover hover:text-text-1 transition-colors"
-        >
-          <span className="shrink-0 text-text-3"><IconSettings /></span>
-          Inställningar
-        </button>
-
         {/* User row */}
         <div className="flex items-center gap-2.5 px-2 py-2 rounded hover:bg-bg-hover transition-colors group">
-          <div className="w-7 h-7 rounded-full bg-purple-bg border border-purple/30 flex items-center justify-center text-[10px] font-semibold text-purple-light shrink-0">
-            {initials}
-          </div>
+          <Avatar name={displayName} avatarUrl={employee?.profile?.avatarUrl ?? null} size="sm" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-text-1 truncate">{displayName}</p>
           </div>

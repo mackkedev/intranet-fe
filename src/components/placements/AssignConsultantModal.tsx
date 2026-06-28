@@ -20,6 +20,7 @@ const schema = z.object({
   projectName:     z.string().min(1, 'Projektnamn krävs'),
   startDate:       z.string().min(1, 'Startdatum krävs'),
   endDate:         z.string().optional(),
+  hourlyRate:      z.coerce.number({ invalid_type_error: 'Timpris krävs' }).positive('Timpris måste vara större än 0'),
   // new client fields
   companyName:     z.string().optional(),
   orgNumber:       z.string().optional(),
@@ -115,6 +116,7 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
             projectName: data.projectName,
             startDate:   data.startDate,
             endDate:     data.endDate || undefined,
+            hourlyRate:  data.hourlyRate,
           }
         : {
             employeeId: employee.employeeId,
@@ -129,6 +131,7 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
             projectName: data.projectName,
             startDate:   data.startDate,
             endDate:     data.endDate || undefined,
+            hourlyRate:  data.hourlyRate,
           },
       {
         onSuccess: () => {
@@ -284,7 +287,7 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
                 </div>
                 <div>
                   <label className="field-label">Status</label>
-                  <select {...register('newClientStatus')} className="field-input">
+                  <select {...register('newClientStatus')} className="field-select">
                     <option value="ACTIVE">Aktiv</option>
                     <option value="PROSPECT">Prospect</option>
                   </select>
@@ -340,6 +343,19 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
             />
             <FieldError message={errors.endDate?.message} />
           </div>
+        </div>
+
+        <div>
+          <label className="field-label">Timpris (kr/h) *</label>
+          <input
+            {...register('hourlyRate')}
+            type="number"
+            min="0"
+            step="any"
+            placeholder="t.ex. 1200"
+            className="field-input"
+          />
+          <FieldError message={errors.hourlyRate?.message} />
         </div>
 
         {mutation.isError && !getApiCode(mutation.error) && (

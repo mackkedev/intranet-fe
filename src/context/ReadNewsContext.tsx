@@ -7,7 +7,7 @@ interface ReadNewsContextValue {
 }
 
 const ReadNewsContext = createContext<ReadNewsContextValue>({
-  isRead:     () => true,
+  isRead:     () => false,
   markAsRead: () => void 0,
 })
 

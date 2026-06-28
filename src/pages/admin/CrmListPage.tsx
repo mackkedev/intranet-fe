@@ -139,20 +139,13 @@ export function CrmListPage() {
                     <td className="px-4 py-3"><StatusBadge status={client.status} /></td>
                     <td className="px-4 py-3 text-sm text-text-3">{client.orgNumber ?? '—'}</td>
                     <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                      <div className="flex gap-2 justify-end">
+                      <div className="flex justify-end">
                         <Button
                           variant="secondary"
                           size="sm"
                           onClick={() => setEditTarget(client)}
                         >
                           Redigera
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => navigate(`/admin/crm/${client.id}`)}
-                        >
-                          Visa
                         </Button>
                       </div>
                     </td>

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import {
   format, startOfMonth, endOfMonth, startOfWeek, endOfWeek,
-  eachDayOfInterval, isSameMonth, isSameDay, isToday, isBefore,
+  eachDayOfInterval, isSameMonth, isSameDay, isToday, isBefore, isAfter,
   addMonths, subMonths, parseISO,
 } from 'date-fns'
 import { sv } from 'date-fns/locale'
@@ -10,11 +10,12 @@ interface Props {
   value:        string          // YYYY-MM-DD
   onChange:     (v: string) => void
   min?:         string          // YYYY-MM-DD
+  max?:         string          // YYYY-MM-DD
   placeholder?: string
   className?:   string
 }
 
-export function DatePicker({ value, onChange, min, placeholder = 'Välj datum', className = '' }: Props) {
+export function DatePicker({ value, onChange, min, max, placeholder = 'Välj datum', className = '' }: Props) {
   const [open, setOpen]           = useState(false)
   const [viewDate, setViewDate]   = useState<Date>(() =>
     value ? parseISO(value) : new Date()
@@ -23,6 +24,7 @@ export function DatePicker({ value, onChange, min, placeholder = 'Välj datum', 
 
   const selected = value ? parseISO(value) : null
   const minDate  = min   ? parseISO(min)   : null
+  const maxDate  = max   ? parseISO(max)   : null
 
   // Close on outside click
   useEffect(() => {
@@ -47,7 +49,8 @@ export function DatePicker({ value, onChange, min, placeholder = 'Välj datum', 
   }
 
   const isDisabled = (day: Date) =>
-    minDate ? isBefore(day, minDate) && !isSameDay(day, minDate) : false
+    (minDate ? isBefore(day, minDate) && !isSameDay(day, minDate) : false) ||
+    (maxDate ? isAfter(day, maxDate)  && !isSameDay(day, maxDate) : false)
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
@@ -124,7 +127,7 @@ export function DatePicker({ value, onChange, min, placeholder = 'Välj datum', 
                     outside   && !sel && 'text-text-3',
                     !outside  && !sel && !disabled && 'text-text-1 hover:bg-bg-hover',
                     today     && !sel && 'text-purple-light',
-                    sel       && 'bg-purple-dark border border-purple text-text-1',
+                    sel       && 'bg-purple-bg border border-purple/50 text-purple-light',
                   ].filter(Boolean).join(' ')}
                 >
                   {format(day, 'd')}

@@ -1,120 +1,206 @@
 import { useState } from 'react'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 import { sv } from 'date-fns/locale'
-import { useHardware, useAddHardware, useRemoveHardware } from '@/hooks/useHardware'
+import { Spinner, Button, Modal } from '@/components/ui'
+import { useToast } from '@/components/ui/Toast'
+import { useEmployeeHardware, useDeleteHardware } from '@/hooks/useHardware'
+import { HardwareModal } from './HardwareModal'
+import type { EmployeeHardware } from '@/types'
 
-function TrashIcon() {
+interface HardwareSectionProps {
+  employeeId: string
+  canEdit:    boolean
+}
+
+function fmtDate(dateStr: string): string {
+  return format(parseISO(dateStr), 'd MMM yyyy', { locale: sv })
+}
+
+function HardwareIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-text-3 shrink-0">
+      <rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" strokeWidth="1.5"/>
+      <path d="M8 21h8M12 17v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
     </svg>
   )
 }
 
-export function HardwareSection({ employeeId }: { employeeId: string }) {
-  const { data: items = [], isLoading } = useHardware(employeeId)
-  const add    = useAddHardware(employeeId)
-  const remove = useRemoveHardware(employeeId)
+function IconPencil() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M11.5 2.5a1.5 1.5 0 0 1 2.121 2.121L5 13.243 2 14l.757-3L11.5 2.5z"/>
+    </svg>
+  )
+}
 
-  const [input,       setInput]       = useState('')
-  const [inputError,  setInputError]  = useState(false)
-  const [confirmId,   setConfirmId]   = useState<string | null>(null)
+function IconTrash() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="2 4 14 4"/>
+      <path d="M13 4l-.867 9.534A1 1 0 0 1 11.138 14H4.862a1 1 0 0 1-.995-.466L3 4"/>
+      <path d="M6.5 4V2.5h3V4"/>
+    </svg>
+  )
+}
 
-  function handleAdd() {
-    if (!input.trim()) { setInputError(true); return }
-    setInputError(false)
-    add.mutate(input.trim(), {
-      onSuccess: () => setInput(''),
-    })
-  }
-
-  function handleRemove(id: string) {
-    remove.mutate(id, {
-      onSuccess: () => setConfirmId(null),
-    })
-  }
+function DeleteConfirmModal({
+  item,
+  employeeId,
+  onClose,
+}: {
+  item:       EmployeeHardware
+  employeeId: string
+  onClose:    () => void
+}) {
+  const { showToast } = useToast()
+  const deleteMut     = useDeleteHardware(employeeId)
 
   return (
-    <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-subtle">
-        <p className="text-sm font-medium text-text-1">Hårdvara</p>
-      </div>
+    <Modal
+      title="Ta bort hårdvara?"
+      onClose={onClose}
+      disableBackdropClose={deleteMut.isPending}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={deleteMut.isPending}>Avbryt</Button>
+          <Button
+            variant="danger"
+            loading={deleteMut.isPending}
+            onClick={() =>
+              deleteMut.mutate(item.id, {
+                onSuccess: () => { showToast(`${item.name} borttagen`, 'success'); onClose() },
+                onError:   () => showToast('Något gick fel', 'error'),
+              })
+            }
+          >
+            Ta bort
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-text-2">
+        Ta bort <span className="font-medium text-text-1">{item.name}</span>? Detta kan inte ångras.
+      </p>
+    </Modal>
+  )
+}
 
-      <div className="p-5 space-y-4">
+export function HardwareSection({ employeeId, canEdit }: HardwareSectionProps) {
+  const { data: hardware = [], isLoading, error } = useEmployeeHardware(employeeId)
 
-        {/* List */}
+  const [addOpen,     setAddOpen]     = useState(false)
+  const [editItem,    setEditItem]    = useState<EmployeeHardware | null>(null)
+  const [deleteItem,  setDeleteItem]  = useState<EmployeeHardware | null>(null)
+
+  return (
+    <>
+      <div>
+        {/* Header */}
+        <div className="flex items-center justify-between mb-3">
+          <p className="section-label">Hårdvara</p>
+          {canEdit && hardware.length > 0 && (
+            <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
+              + Lägg till
+            </Button>
+          )}
+        </div>
+
+        {/* Content */}
         {isLoading ? (
-          <p className="text-sm text-text-3">Laddar…</p>
-        ) : items.length === 0 ? (
-          <p className="text-sm text-text-3">Ingen hårdvara registrerad</p>
+          <div className="flex justify-center py-8"><Spinner /></div>
+        ) : error ? (
+          <p className="text-sm text-danger py-4">Kunde inte ladda hårdvara.</p>
+        ) : hardware.length === 0 ? (
+          <div className="py-4 text-center space-y-2">
+            <p className="text-sm text-text-3">
+              {canEdit ? 'Ingen hårdvara registrerad — lägg till den första' : 'Ingen hårdvara registrerad'}
+            </p>
+            {canEdit && (
+              <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
+                + Lägg till hårdvara
+              </Button>
+            )}
+          </div>
         ) : (
-          <div className="divide-y divide-subtle">
-            {items.map(item => (
-              <div key={item.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                <div>
-                  <p className="text-[13px] text-text-1">{item.name}</p>
-                  <p className="text-xs text-text-3 mt-0.5">
-                    Tillagd {format(new Date(item.createdAt), 'd MMMM yyyy', { locale: sv })}
+          <div className="space-y-2">
+            {hardware.map(item => (
+              <div
+                key={item.id}
+                className="bg-bg-card border border-subtle rounded-lg flex items-center gap-3"
+                style={{ padding: '12px 16px' }}
+              >
+                {/* Icon + info */}
+                <HardwareIcon />
+                <div className="flex-1 min-w-0">
+                  <p
+                    className="text-text-3 uppercase tracking-wider"
+                    style={{ fontSize: 11, letterSpacing: '0.06em' }}
+                  >
+                    {item.type}
+                  </p>
+                  <p className="text-text-1 font-medium truncate" style={{ fontSize: 13 }}>
+                    {item.name}
                   </p>
                 </div>
 
-                {confirmId === item.id ? (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-text-2">Ta bort?</span>
-                    <button
-                      onClick={() => handleRemove(item.id)}
-                      disabled={remove.isPending}
-                      className="text-xs border border-danger/40 text-danger px-2 py-0.5 rounded-lg hover:bg-danger-bg transition-colors disabled:opacity-50"
-                    >
-                      Ja
-                    </button>
-                    <button
-                      onClick={() => setConfirmId(null)}
-                      className="text-xs border border-subtle text-text-2 px-2 py-0.5 rounded-lg hover:bg-bg-hover transition-colors"
-                    >
-                      Nej
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setConfirmId(item.id)}
-                    className="text-text-3 hover:text-danger transition-colors shrink-0"
-                    title="Ta bort"
-                  >
-                    <TrashIcon />
-                  </button>
-                )}
+                {/* Meta */}
+                <div className="flex items-center gap-4 shrink-0">
+                  {item.serialNumber && (
+                    <div className="text-right hidden sm:block">
+                      <p className="text-text-3" style={{ fontSize: 10 }}>S/N</p>
+                      <p className="font-mono text-text-2" style={{ fontSize: 11 }}>
+                        {item.serialNumber}
+                      </p>
+                    </div>
+                  )}
+                  {item.purchaseDate && (
+                    <p className="text-text-3 hidden sm:block" style={{ fontSize: 11 }}>
+                      {fmtDate(item.purchaseDate)}
+                    </p>
+                  )}
+
+                  {canEdit && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => setEditItem(item)}
+                        className="p-1.5 text-text-3 hover:text-text-1 hover:bg-bg-hover rounded transition-colors"
+                        title="Redigera"
+                      >
+                        <IconPencil />
+                      </button>
+                      <button
+                        onClick={() => setDeleteItem(item)}
+                        className="p-1.5 text-text-3 hover:text-danger hover:bg-danger-bg rounded transition-colors"
+                        title="Ta bort"
+                      >
+                        <IconTrash />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             ))}
           </div>
         )}
-
-        {/* Add form */}
-        <div className="pt-2 border-t border-subtle">
-          <div className="flex gap-2 items-start">
-            <div className="flex-1">
-              <input
-                value={input}
-                onChange={e => { setInput(e.target.value); setInputError(false) }}
-                onKeyDown={e => e.key === 'Enter' && handleAdd()}
-                placeholder='t.ex. MacBook Pro 14"'
-                className={`field-input w-full ${inputError ? 'border-danger' : ''}`}
-              />
-              {inputError && (
-                <p className="text-xs text-danger mt-1">Ange ett namn</p>
-              )}
-            </div>
-            <button
-              onClick={handleAdd}
-              disabled={add.isPending}
-              className="btn-primary text-sm px-3 py-2 shrink-0 disabled:opacity-50"
-            >
-              {add.isPending ? '…' : 'Lägg till'}
-            </button>
-          </div>
-        </div>
-
       </div>
-    </div>
+
+      {addOpen && (
+        <HardwareModal employeeId={employeeId} onClose={() => setAddOpen(false)} />
+      )}
+      {editItem && (
+        <HardwareModal
+          employeeId={employeeId}
+          hardware={editItem}
+          onClose={() => setEditItem(null)}
+        />
+      )}
+      {deleteItem && (
+        <DeleteConfirmModal
+          item={deleteItem}
+          employeeId={employeeId}
+          onClose={() => setDeleteItem(null)}
+        />
+      )}
+    </>
   )
 }

@@ -37,3 +37,16 @@ export function useSetEmployeeSkills(employeeId: string) {
       qc.invalidateQueries({ queryKey: ['skills', 'employees', employeeId] }),
   })
 }
+
+export function useAddEmployeeSkills(employeeId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (names: string[]) =>
+      api.post<ApiResponse<SkillDto[]>>(
+        `/api/skills/employees/${employeeId}/add`,
+        { names }
+      ).then(r => r.data.data),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: ['skills', 'employees', employeeId] }),
+  })
+}

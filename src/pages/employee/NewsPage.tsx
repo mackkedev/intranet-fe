@@ -77,7 +77,7 @@ function NewsCard({ post }: { post: NewsPostDto }) {
             onClick={() => navigate(`/news/${post.id}`)}
             className="text-left flex-1 group"
           >
-            <p className="text-base font-medium text-text-1 group-hover:text-purple-light transition-colors">
+            <p className={`text-base font-medium transition-colors ${unread ? 'text-text-1 group-hover:text-purple-light' : 'text-text-3'}`}>
               {post.title}
             </p>
           </button>
@@ -99,14 +99,14 @@ function NewsCard({ post }: { post: NewsPostDto }) {
         </div>
 
         {preview && (
-          <p className="text-sm text-text-2 mt-2 line-clamp-2">
+          <p className={`text-sm mt-2 line-clamp-2 ${unread ? 'text-text-2' : 'text-text-3 opacity-60'}`}>
             {preview}{(post.body?.length ?? 0) > 120 ? '...' : ''}
           </p>
         )}
 
         <button
           onClick={() => navigate(`/news/${post.id}`)}
-          className="text-xs text-purple-light mt-2 hover:underline"
+          className={`text-xs mt-2 hover:underline ${unread ? 'text-purple-light' : 'text-text-3'}`}
         >
           Läs mer →
         </button>
@@ -118,7 +118,7 @@ function NewsCard({ post }: { post: NewsPostDto }) {
 export function NewsPage() {
   const [page,     setPage]     = useState(0)
   const [category, setCategory] = useState<string | null>(null)
-  const { data, isLoading } = useNewsFeed(page, 10)
+  const { data, isLoading } = useNewsFeed(page, 5)
   const { isAdmin } = useAuth()
   const navigate = useNavigate()
 
@@ -200,8 +200,8 @@ export function NewsPage() {
             )}
 
             {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-2">
+            {totalPages > 1 && !category && (
+              <div className="flex items-center justify-between pt-4 border-t border-subtle mt-2">
                 <Button
                   variant="secondary"
                   onClick={() => setPage(p => p - 1)}
@@ -209,7 +209,7 @@ export function NewsPage() {
                 >
                   ← Föregående
                 </Button>
-                <span className="text-sm text-text-3">
+                <span className="text-sm text-text-2 font-medium">
                   Sida {page + 1} av {totalPages}
                 </span>
                 <Button

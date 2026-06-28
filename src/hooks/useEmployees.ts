@@ -1,11 +1,34 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import api from '@/lib/api'
-import type { Employee, BankInfo, Education, Assignment, BenefitDto, ApiResponse } from '@/types'
+import type { Employee, Education, Assignment, BenefitDto, ApiResponse, InviteEmployeeRequest, OnboardingInfo } from '@/types'
+
+// ── Praktisk info ─────────────────────────────────────────────
+
+export interface PracticalInfoEntry {
+  id: string
+  fullName: string
+  jobTitle: string | null
+  email: string
+  allergies: string | null
+  tShirtSize: string | null
+  dietaryPrefs: string | null
+  hoodieSize: string | null
+  drinksAlcohol: boolean | null
+}
+
+export function usePracticalInfo() {
+  return useQuery({
+    queryKey: ['employees', 'practical-info'],
+    queryFn: () =>
+      api.get<ApiResponse<PracticalInfoEntry[]>>('/api/employees/practical-info')
+         .then(r => r.data.data ?? []),
+    staleTime: 0,
+  })
+}
 
 // ── Extended detail response ──────────────────────────────────
 
 export interface EmployeeDetail extends Employee {
-  bankInfo:          BankInfo | null
   education:         Education[]
   assignments:       Assignment[]
   currentAssignment: Assignment | null
@@ -53,15 +76,6 @@ export function useUpdateMyProfile() {
   })
 }
 
-export function useUpdateMyBank() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: BankInfo) =>
-      api.put<ApiResponse<Employee>>('/api/employees/me/bank', data)
-         .then(r => r.data.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['employees', 'me'] }),
-  })
-}
 
 export function useAddEducation() {
   const qc = useQueryClient()
@@ -85,17 +99,23 @@ export function useDeleteEducation() {
 export function useInviteEmployee() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: {
-      firstName: string
-      lastName:  string
-      email:     string
-      jobTitle?: string
-      role:      'ADMIN' | 'EMPLOYEE'
-      startDate?: string
-    }) =>
+    mutationFn: (data: InviteEmployeeRequest) =>
       api.post<ApiResponse<Employee>>('/api/employees', data)
          .then(r => r.data.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['employees'] }),
+  })
+}
+
+export function useRetryFortnoxCreate(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      api.post<ApiResponse<Employee>>(`/api/employees/${id}/retry-fortnox`)
+         .then(r => r.data.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['employees', id] })
+      qc.invalidateQueries({ queryKey: ['employees'] })
+    },
   })
 }
 
@@ -243,6 +263,17 @@ export function useCV(employeeId: string) {
       ).then(r => r.data.data ?? null),
     enabled: !!employeeId,
     retry: false,
+  })
+}
+
+export function useEmployeeOnboardingInfo(employeeId: string) {
+  return useQuery({
+    queryKey: ['employees', employeeId, 'onboarding-info'],
+    queryFn: () =>
+      api.get<ApiResponse<OnboardingInfo | null>>(`/api/employees/${employeeId}/onboarding-info`)
+         .then(r => r.data.data ?? null),
+    enabled: !!employeeId,
+    staleTime: 0,
   })
 }
 
