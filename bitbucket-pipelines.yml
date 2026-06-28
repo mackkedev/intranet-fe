@@ -5,6 +5,7 @@ pipelines:
     main:
       - step:
           name: Build & Push Docker image (prod)
+          deployment: production
           services:
             - docker
           script:
@@ -24,6 +25,7 @@ pipelines:
     test:
       - step:
           name: Build & Push Docker image (test)
+          deployment: test
           services:
             - docker
           script:
