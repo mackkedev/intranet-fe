@@ -360,11 +360,7 @@ function RevenueForecastCard({ placements }: { placements: PlacementViewDto | un
     [placements],
   )
 
-  const fmt = (v: number) => {
-    if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`
-    if (v >= 1_000)     return `${Math.round(v / 1_000)}k`
-    return String(v)
-  }
+  const fmt = (v: number) => v.toLocaleString('sv-SE')
 
   return (
     <div className="bg-bg-card border border-subtle rounded-xl overflow-hidden">

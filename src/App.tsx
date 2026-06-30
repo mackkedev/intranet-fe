@@ -35,6 +35,8 @@ import { TimeReportPage }            from '@/pages/employee/TimeReportPage'
 import { PayrollOverviewPage }       from '@/pages/admin/PayrollOverviewPage'
 import { SettingsPage }              from '@/pages/admin/SettingsPage'
 import { OnboardingFormPage }        from '@/pages/OnboardingFormPage'
+import { YearPlanPage }              from '@/pages/admin/YearPlanPage'
+import { YearPlanMonthPage }         from '@/pages/admin/YearPlanMonthPage'
 
 export default function App() {
   return (
@@ -80,6 +82,8 @@ export default function App() {
           <Route path="/admin/events/:id/edit"    element={<EventCreatePage />} />
           <Route path="/admin/pipeline"            element={<CandidatePipelinePage />} />
           <Route path="/admin/practical-info"     element={<PracticalInfoPage />} />
+          <Route path="/admin/year-plan"           element={<YearPlanPage />} />
+          <Route path="/admin/year-plan/:year/:month" element={<YearPlanMonthPage />} />
         </Route>
 
         {/* SuperAdmin only */}

@@ -310,30 +310,32 @@ export interface NewsListDto {
 }
 
 export interface EventDto {
-  id:            string
-  title:         string
-  description:   string | null
-  location:      string | null
-  eventDate:     string
-  endDate:       string | null
-  startTime:     string | null
-  endTime:       string | null
-  allDay:        boolean
-  createdBy:     string
-  authorName:    string | null
-  myRsvpStatus:  RsvpStatus | null
+  id:                   string
+  title:                string
+  description:          string | null
+  location:             string | null
+  eventDate:            string
+  endDate:              string | null
+  registrationDeadline: string | null
+  startTime:            string | null
+  endTime:              string | null
+  allDay:               boolean
+  createdBy:            string
+  authorName:           string | null
+  myRsvpStatus:         RsvpStatus | null
 }
 
 
 export interface CreateEventRequest {
-  title:       string
-  description: string | null
-  location:    string | null
-  eventDate:   string
-  endDate:     string | null
-  startTime:   string | null
-  endTime:     string | null
-  allDay:      boolean
+  title:                string
+  description:          string | null
+  location:             string | null
+  eventDate:            string
+  endDate:              string | null
+  registrationDeadline: string | null
+  startTime:            string | null
+  endTime:              string | null
+  allDay:               boolean
 }
 
 // ── Categories ────────────────────────────────────────────────
@@ -554,4 +556,46 @@ export interface CreateHardwareRequest {
   name:         string
   serialNumber: string | null
   purchaseDate: string | null
+}
+
+// ── Year plan ─────────────────────────────────────────────────
+export type YearPlanCategory = 'EVENT' | 'MEETUP' | 'LUNCH' | 'SOCIAL_MEDIA' | 'GENERAL'
+
+export interface YearPlanActivityDto {
+  id:                   string
+  year:                 number
+  month:                number
+  title:                string
+  category:             YearPlanCategory
+  startDate:            string | null
+  endDate:              string | null
+  dateLabel:            string | null
+  description:          string | null
+  responsible:          string | null
+  createdAt:            string
+  registrationDeadline: string | null
+}
+
+export interface CreateYearPlanActivityRequest {
+  year:                  number
+  month:                 number
+  title:                 string
+  category:              YearPlanCategory
+  startDate?:            string | null
+  endDate?:              string | null
+  dateLabel?:            string | null
+  description?:          string | null
+  responsible?:          string | null
+  registrationDeadline?: string | null
+}
+
+export interface UpdateYearPlanActivityRequest {
+  title?:                string
+  category?:             YearPlanCategory
+  startDate?:            string | null
+  endDate?:              string | null
+  dateLabel?:            string | null
+  description?:          string | null
+  responsible?:          string | null
+  registrationDeadline?: string | null
 }

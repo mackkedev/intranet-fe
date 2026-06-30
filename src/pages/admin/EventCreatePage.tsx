@@ -17,14 +17,15 @@ import { FormError } from '@/components/ui/FormError'
 import { getApiError } from '@/lib/api'
 
 const schema = z.object({
-  title:       z.string().min(1, 'Titel krävs'),
-  eventDate:   z.string().min(1, 'Datum krävs'),
-  startTime:   z.string().optional(),
-  endDate:     z.string().optional(),
-  endTime:     z.string().optional(),
-  location:    z.string().optional(),
-  allDay:      z.boolean(),
-  description: z.string().optional(),
+  title:                z.string().min(1, 'Titel krävs'),
+  eventDate:            z.string().min(1, 'Datum krävs'),
+  startTime:            z.string().optional(),
+  endDate:              z.string().optional(),
+  endTime:              z.string().optional(),
+  location:             z.string().optional(),
+  registrationDeadline: z.string().optional(),
+  allDay:               z.boolean(),
+  description:          z.string().optional(),
 })
 
 type FormData = z.infer<typeof schema>
@@ -49,7 +50,7 @@ export function EventCreatePage() {
 
   const { register, handleSubmit, formState: { errors }, reset, control } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { title: '', eventDate: '', startTime: '', endDate: '', endTime: '', location: '', allDay: true, description: '' },
+    defaultValues: { title: '', eventDate: '', startTime: '', endDate: '', endTime: '', location: '', registrationDeadline: '', allDay: true, description: '' },
   })
   const allDay    = useWatch({ control, name: 'allDay' })
   const eventDate = useWatch({ control, name: 'eventDate' })
@@ -58,27 +59,29 @@ export function EventCreatePage() {
   useEffect(() => {
     if (!existing) return
     reset({
-      title:       existing.title,
-      eventDate:   existing.eventDate.slice(0, 10),
-      startTime:   existing.startTime ?? '',
-      endDate:     existing.endDate?.slice(0, 10) ?? '',
-      endTime:     existing.endTime ?? '',
-      location:    existing.location ?? '',
-      allDay:      existing.allDay,
-      description: existing.description ?? '',
+      title:                existing.title,
+      eventDate:            existing.eventDate.slice(0, 10),
+      startTime:            existing.startTime ?? '',
+      endDate:              existing.endDate?.slice(0, 10) ?? '',
+      endTime:              existing.endTime ?? '',
+      location:             existing.location ?? '',
+      registrationDeadline: existing.registrationDeadline?.slice(0, 10) ?? '',
+      allDay:               existing.allDay,
+      description:          existing.description ?? '',
     })
   }, [existing, reset])
 
   const onSubmit = (data: FormData) => {
     const payload = {
-      title:       data.title,
-      description: data.description || null,
-      location:    data.location    || null,
-      eventDate:   data.eventDate,
-      endDate:     data.endDate || null,
-      startTime:   !data.allDay && data.startTime ? data.startTime : null,
-      endTime:     !data.allDay && data.endTime   ? data.endTime   : null,
-      allDay:      data.allDay,
+      title:                data.title,
+      description:          data.description || null,
+      location:             data.location    || null,
+      eventDate:            data.eventDate,
+      endDate:              data.endDate              || null,
+      registrationDeadline: data.registrationDeadline || null,
+      startTime:            !data.allDay && data.startTime ? data.startTime : null,
+      endTime:              !data.allDay && data.endTime   ? data.endTime   : null,
+      allDay:               data.allDay,
     }
 
     if (isEdit) {
@@ -172,6 +175,26 @@ export function EventCreatePage() {
               autoComplete="off"
               className="field-input"
               placeholder="t.ex. Kontoret, plan 3"
+            />
+          </div>
+
+          {/* Registration deadline */}
+          <div>
+            <label className="field-label">
+              Sista anmälningsdag{' '}
+              <span className="normal-case font-normal text-text-3">(valfritt)</span>
+            </label>
+            <Controller
+              control={control}
+              name="registrationDeadline"
+              render={({ field }) => (
+                <DatePicker
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  max={eventDate || undefined}
+                  placeholder="Välj datum"
+                />
+              )}
             />
           </div>
 
