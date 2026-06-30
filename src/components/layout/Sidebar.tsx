@@ -185,6 +185,20 @@ function IconClipboard() {
   )
 }
 
+function IconYearPlan() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/>
+      <line x1="8"  y1="2" x2="8"  y2="6"/>
+      <line x1="3"  y1="10" x2="21" y2="10"/>
+      <line x1="8"  y1="15" x2="8.01" y2="15"/>
+      <line x1="12" y1="15" x2="12.01" y2="15"/>
+      <line x1="16" y1="15" x2="16.01" y2="15"/>
+    </svg>
+  )
+}
+
 function IconPayroll() {
   return (
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -226,6 +240,7 @@ const adminLinks = [
   { to: '/admin/crm',              label: 'CRM',               icon: <IconCRM />           },
   { to: '/admin/boards',           label: 'Boards',            icon: <IconBoards />        },
   { to: '/admin/publish',          label: 'Publicera',         icon: <IconPostNews />      },
+  { to: '/admin/year-plan',        label: 'Roadmap',           icon: <IconYearPlan />      },
   // { to: '/admin/pipeline',         label: 'Kandidatpipeline',  icon: <IconPipeline />      },
 ]
 
@@ -353,7 +368,7 @@ function SidebarItem({ to, label, icon, badge }: { to: string; label: string; ic
           </span>
           <span className="relative z-10 flex-1">{label}</span>
           {badge !== undefined && (
-            <span className="relative z-10 ml-auto min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-purple-light text-[10px] font-bold text-bg leading-none">
+            <span className="relative z-10 ml-auto min-w-[18px] h-[18px] px-1.5 flex items-center justify-center rounded-full bg-purple-bg text-purple-light border border-purple/30 text-[10px] font-semibold leading-none">
               {badge > 99 ? '99+' : badge}
             </span>
           )}
