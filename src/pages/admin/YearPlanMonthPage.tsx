@@ -308,7 +308,7 @@ export function YearPlanMonthPage() {
 
   const handleUpdate = async () => {
     if (!editId || !editForm.title.trim()) return
-    const saved = await updateMutation.mutateAsync({
+    await updateMutation.mutateAsync({
       id:                   editId,
       title:                editForm.title.trim(),
       category:             editForm.category,
@@ -563,9 +563,8 @@ export function YearPlanMonthPage() {
 
       {/* Activity detail modal */}
       {viewActivity && (() => {
-        const a  = viewActivity
-        const s  = catStyles[a.category] ?? catStyles.EVENT
-        const dt = displayDate(a)
+        const a = viewActivity
+        const s = catStyles[a.category] ?? catStyles.EVENT
         return (
           <Modal
             title={a.title}
@@ -876,8 +875,8 @@ function PublishEventModal({
       eventDate:            form.eventDate,
       endDate:              form.endDate              || null,
       registrationDeadline: form.registrationDeadline || null,
-      startTime:            !form.allDay && form.startTime ? form.startTime : null,
-      endTime:              !form.allDay && form.endTime   ? form.endTime   : null,
+      startTime:            !form.allDay ? (form.startTime || '08:00') : null,
+      endTime:              !form.allDay ? (form.endTime   || '17:00') : null,
       allDay:               form.allDay,
     })
     showToast('Evenemang skapat i evenemangskalendern', 'success')
