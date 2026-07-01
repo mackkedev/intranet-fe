@@ -224,11 +224,12 @@ function EventForm({ onDone }: { onDone: () => void }) {
         title:       data.title,
         description: data.description || null,
         location:    data.location    || null,
-        eventDate:   data.eventDate,
-        endDate:     data.endDate     || null,
-        startTime:   !data.allDay && data.startTime ? data.startTime : null,
-        endTime:     !data.allDay && data.endTime   ? data.endTime   : null,
-        allDay:      data.allDay,
+        eventDate:            data.eventDate,
+        endDate:              data.endDate || null,
+        registrationDeadline: null,
+        startTime:            !data.allDay && data.startTime ? data.startTime : null,
+        endTime:              !data.allDay && data.endTime   ? data.endTime   : null,
+        allDay:               data.allDay,
       },
       {
         onSuccess: () => {
