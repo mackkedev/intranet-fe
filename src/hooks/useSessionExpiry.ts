@@ -3,7 +3,7 @@ import { auth } from '@/lib/firebase'
 
 // Must match FirebaseTokenFilter.MAX_SESSION_HOURS (backend).
 // Currently 1 minute for testing; change to 12 * 60 for production.
-const MAX_SESSION_MINUTES = 60
+const MAX_SESSION_MINUTES = 12 * 60  // 12 hours, must match FirebaseTokenFilter.MAX_SESSION_HOURS
 const POLL_INTERVAL_MS    = 20_000  // check every 20 s
 
 export function useSessionExpiry(): boolean {
