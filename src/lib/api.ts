@@ -23,9 +23,18 @@ api.interceptors.request.use(async (config) => {
 // Global error handling
 api.interceptors.response.use(
   (res) => res,
-  (err) => {
+  (err: AxiosError<{ code?: string; message?: string; error?: string }>) => {
     if (err.response?.status === 401 && window.location.pathname !== '/login') {
-      // Token expired or invalid — redirect to login
+      const code = err.response.data?.code
+
+      if (code === 'SESSION_EXPIRED') {
+        // Fire a window event so useSessionExpiry (mounted in ProtectedLayout)
+        // sets expired = true and shows SessionExpiredModal immediately.
+        // No redirect here — the user clicks "Logga in igen" in the modal.
+        window.dispatchEvent(new CustomEvent('auth:session-expired'))
+        return Promise.reject(err)
+      }
+
       window.location.href = '/login'
     }
     return Promise.reject(err)

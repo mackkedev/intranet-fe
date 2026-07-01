@@ -81,6 +81,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } else if (code === 'AUTH_ACCOUNT_INACTIVE') {
             await auth.signOut()
             if (isMounted) setAuthError('Ditt konto är inaktiverat. Kontakta din administratör.')
+          } else if (code === 'SESSION_EXPIRED') {
+            // Interceptor already dispatched 'auth:session-expired'.
+            // If ProtectedLayout is mounted the modal will show; if not (e.g.
+            // opening the app after a long absence) just sign out silently.
+            await auth.signOut()
           } else {
             setAuthError('Anslutningsfel. Försök igen.')
           }

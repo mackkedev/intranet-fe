@@ -4,12 +4,18 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { PageTransition } from '@/components/ui/PageTransition'
 import { ToastContainer } from '@/components/ui/Toast'
+import { useInactivityLogout } from '@/hooks/useInactivityLogout'
+import { useSessionExpiry } from '@/hooks/useSessionExpiry'
+import { InactivityWarningModal } from '@/components/auth/InactivityWarningModal'
+import { SessionExpiredModal } from '@/components/auth/SessionExpiredModal'
 import type { FeatureKey } from '@/types'
 
 // Guards: must be logged in
 export function ProtectedLayout() {
-  const { employee } = useAuth()
-  const location     = useLocation()
+  const { employee }                      = useAuth()
+  const location                          = useLocation()
+  const { showWarning, secondsLeft, dismiss } = useInactivityLogout()
+  const sessionExpired                    = useSessionExpiry()
 
   if (!employee) return <Navigate to="/login" replace />
 
@@ -25,6 +31,10 @@ export function ProtectedLayout() {
         </main>
       </div>
       <ToastContainer />
+      {sessionExpired && <SessionExpiredModal />}
+      {!sessionExpired && showWarning && (
+        <InactivityWarningModal secondsLeft={secondsLeft} onDismiss={dismiss} />
+      )}
     </div>
   )
 }
