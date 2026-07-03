@@ -187,15 +187,33 @@
 @layer components {
   /* Buttons */
   .btn-primary {
-    @apply bg-purple border border-purple text-white
-           px-4 py-2 rounded text-sm font-medium
-           hover:bg-purple-dark transition-colors cursor-pointer;
+    @apply px-4 py-2 rounded text-sm font-medium transition-colors cursor-pointer;
+    background-color: var(--color-purple-bg);
+    border: 1px solid rgba(124, 58, 237, 0.45);
+    color: var(--color-purple-light);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background-color: rgba(124, 58, 237, 0.2);
+    border-color: rgba(124, 58, 237, 0.65);
+    color: var(--color-text-1);
+  }
+  [data-theme="light"] .btn-primary {
+    border-color: rgba(91, 33, 182, 0.38);
+  }
+  [data-theme="light"] .btn-primary:hover:not(:disabled) {
+    background-color: rgba(91, 33, 182, 0.14);
+    border-color: rgba(91, 33, 182, 0.58);
   }
 
   .btn-secondary {
-    @apply bg-transparent border border-mild text-text-2
-           px-4 py-2 rounded text-sm
-           hover:bg-bg-hover hover:text-text-1 transition-colors cursor-pointer;
+    @apply bg-transparent border text-sm transition-colors cursor-pointer;
+    @apply px-4 py-2 rounded;
+    border-color: var(--color-border-mild);
+    color: var(--color-text-2);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background-color: var(--color-bg-hover);
+    color: var(--color-text-1);
   }
 
   .btn-danger {

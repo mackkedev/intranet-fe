@@ -1,5 +1,6 @@
 import axios, { type AxiosError } from 'axios'
 import { getIdToken } from './firebase'
+import { writeLogoutLog } from './logoutLog'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? '',
@@ -15,7 +16,10 @@ api.interceptors.request.use(async (config) => {
     const token = await getIdToken()
     config.headers.Authorization = `Bearer ${token}`
   } catch {
-    // No token — let the request go through, server will 401
+    // Token unavailable — abort the request instead of sending it unauthenticated.
+    // A silent 401 from the server would otherwise trigger an unexpected redirect to /login.
+    writeLogoutLog('API: getIdToken() misslyckades — request avbruten (Firebase-token ej tillgänglig)')
+    return Promise.reject(new Error('Firebase token not available'))
   }
   return config
 })
@@ -28,13 +32,12 @@ api.interceptors.response.use(
       const code = err.response.data?.code
 
       if (code === 'SESSION_EXPIRED') {
-        // Fire a window event so useSessionExpiry (mounted in ProtectedLayout)
-        // sets expired = true and shows SessionExpiredModal immediately.
-        // No redirect here — the user clicks "Logga in igen" in the modal.
+        writeLogoutLog(`API: 401 SESSION_EXPIRED på ${err.config?.url} — skickar auth:session-expired`)
         window.dispatchEvent(new CustomEvent('auth:session-expired'))
         return Promise.reject(err)
       }
 
+      writeLogoutLog(`API: 401 (kod: ${code ?? 'okänd'}) på ${err.config?.url} — omdirigerar till /login`)
       window.location.href = '/login'
     }
     return Promise.reject(err)

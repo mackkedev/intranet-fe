@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns'
 import { sv } from 'date-fns/locale'
 import { useAuth } from '@/context/AuthContext'
+import { useTheme } from '@/context/ThemeContext'
 import { useAllVacations, useVacationSummary } from '@/hooks/useVacations'
 import { Avatar } from '@/components/ui/Avatar'
 import { EmptyState, Button } from '@/components/ui'
@@ -189,12 +190,15 @@ function shortName(fullName: string): string {
 
 function VacChip({ v }: { v: VacationDto }) {
   const pending = v.status === 'PENDING'
+  const { resolvedTheme } = useTheme()
+  const textClass = resolvedTheme === 'dark' ? 'text-white' : pending ? 'text-warning' : 'text-success'
   return (
     <span className={[
-      'block w-full px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-tight truncate',
+      'block w-full pl-1.5 pr-1 py-[3px] rounded-[3px] border-l-2 text-[10px] font-medium leading-tight truncate',
       pending
-        ? 'bg-warning-bg text-warning'
-        : 'bg-success-bg text-success',
+        ? 'bg-warning/[0.08] border-warning/70'
+        : 'bg-success/[0.08] border-success/70',
+      textClass,
     ].join(' ')}>
       {shortName(v.employeeName)}
     </span>

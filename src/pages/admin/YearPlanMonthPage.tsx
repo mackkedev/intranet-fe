@@ -481,10 +481,12 @@ export function YearPlanMonthPage() {
                         </div>
                       </div>
                     ) : (
-                      <button
-                        type="button"
+                      <div
+                        role="button"
+                        tabIndex={0}
                         onClick={() => setViewActivity(a)}
-                        className="w-full flex items-center gap-3 text-left group"
+                        onKeyDown={e => e.key === 'Enter' && setViewActivity(a)}
+                        className="w-full flex items-center gap-3 text-left group cursor-pointer"
                       >
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
@@ -515,7 +517,7 @@ export function YearPlanMonthPage() {
                         >
                           {CATEGORY_LABELS[a.category] ?? a.category}
                         </span>
-                      </button>
+                      </div>
                     )}
                   </div>
                 )

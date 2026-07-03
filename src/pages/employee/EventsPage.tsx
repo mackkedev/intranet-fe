@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { format, startOfMonth, endOfMonth, addMonths, subMonths } from 'date-fns'
@@ -332,6 +332,7 @@ export function EventsPage() {
   const navigate       = useNavigate()
   const { isAdmin }    = useAuth()
   const [searchParams] = useSearchParams()
+  const eventIdParam   = searchParams.get('event')
   const [currentMonth, setCurrentMonth] = useState(() => {
     const m = searchParams.get('month')
     if (m && /^\d{4}-\d{2}$/.test(m)) {
@@ -348,6 +349,12 @@ export function EventsPage() {
   const to   = format(endOfMonth(currentMonth),   'yyyy-MM-dd')
 
   const { data: events, isLoading } = useEvents(from, to, attendingOnly || undefined)
+
+  useEffect(() => {
+    if (!eventIdParam || !events) return
+    const target = events.find(e => e.id === eventIdParam)
+    if (target) setSelectedEvent(target)
+  }, [events, eventIdParam])
 
   const cells       = buildCalendarCells(currentMonth)
   const currentM    = currentMonth.getMonth()

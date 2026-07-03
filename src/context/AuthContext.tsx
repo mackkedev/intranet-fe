@@ -3,6 +3,7 @@ import { auth } from '@/lib/firebase'
 import api, { getApiCode } from '@/lib/api'
 import type { Employee, EmployeeFeatures, Role } from '@/types'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
+import { writeLogoutLog } from '@/lib/logoutLog'
 
 export function buildCan(role: Role | null) {
   return {
@@ -65,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAuthError(null)
 
       if (firebaseUser) {
+        writeLogoutLog(`AuthContext: onAuthStateChanged — inloggad som ${firebaseUser.email ?? firebaseUser.uid}, anropar /api/auth/me`)
         setLoading(true)
         try {
           const res = await api.post<{ data: Employee }>('/api/auth/me')
@@ -76,23 +78,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const code   = getApiCode(err)
           setEmployee(null)
           if (status === 404) {
+            writeLogoutLog(`AuthContext: /api/auth/me → 404 — kontot hittades inte, signOut`)
             await auth.signOut()
             if (isMounted) setAuthError('Kontot hittades inte. Kontakta din administratör.')
           } else if (code === 'AUTH_ACCOUNT_INACTIVE') {
+            writeLogoutLog(`AuthContext: /api/auth/me → AUTH_ACCOUNT_INACTIVE — kontot inaktivt, signOut`)
             await auth.signOut()
             if (isMounted) setAuthError('Ditt konto är inaktiverat. Kontakta din administratör.')
           } else if (code === 'SESSION_EXPIRED') {
-            // Interceptor already dispatched 'auth:session-expired'.
-            // If ProtectedLayout is mounted the modal will show; if not (e.g.
-            // opening the app after a long absence) just sign out silently.
+            writeLogoutLog(`AuthContext: /api/auth/me → SESSION_EXPIRED — signOut (modal visas av ProtectedLayout om den är monterad)`)
             await auth.signOut()
           } else {
+            writeLogoutLog(`AuthContext: /api/auth/me misslyckades — status=${status ?? 'nätverksfel'} kod=${code ?? '–'} — employee satt till null, omdirigeringen sker via ProtectedLayout`)
             setAuthError('Anslutningsfel. Försök igen.')
           }
         } finally {
           if (isMounted) setLoading(false)
         }
       } else {
+        writeLogoutLog(`AuthContext: onAuthStateChanged — Firebase-användare är null (Firebase loggade ut, token ogiltig eller session återkallad)`)
         setEmployee(null)
         setLoading(false)
       }

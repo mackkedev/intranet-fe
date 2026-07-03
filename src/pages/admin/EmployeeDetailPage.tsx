@@ -110,10 +110,10 @@ function TabBar({
           key={tab.id}
           onClick={() => onChange(tab.id)}
           className={[
-            'px-4 py-2.5 text-sm font-medium transition-colors relative',
+            'px-4 py-2.5 text-sm font-medium transition-colors border-b-2 -mb-px',
             active === tab.id
-              ? 'text-text-1 after:absolute after:bottom-[-1px] after:left-0 after:right-0 after:h-[2px] after:bg-purple after:rounded-full'
-              : 'text-text-3 hover:text-text-2',
+              ? 'border-purple text-purple-light'
+              : 'border-transparent text-text-3 hover:text-text-1',
           ].join(' ')}
         >
           {tab.label}

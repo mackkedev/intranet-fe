@@ -4,6 +4,7 @@ import { signOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { Button } from '@/components/ui'
 import { WARNING_SECONDS } from '@/hooks/useInactivityLogout'
+import { writeLogoutLog } from '@/lib/logoutLog'
 
 interface Props {
   secondsLeft: number
@@ -20,8 +21,9 @@ export function InactivityWarningModal({ secondsLeft, onDismiss }: Props) {
   const pct = (secondsLeft / WARNING_SECONDS) * 100
 
   const handleLogout = async () => {
+    writeLogoutLog('Inaktivitet: Användaren klickade "Logga ut" i varningsmodalen')
     await signOut(auth)
-    window.location.href = '/login'
+    // Navigation handled by onAuthStateChanged → setEmployee(null) → ProtectedLayout <Navigate>
   }
 
   return createPortal(

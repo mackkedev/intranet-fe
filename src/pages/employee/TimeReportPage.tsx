@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import clsx from 'clsx'
 import { Spinner, Button, EmptyState } from '@/components/ui'
+import { useTheme } from '@/context/ThemeContext'
 import { LockConfirmModal } from '@/components/timereport/LockConfirmModal'
 import { ParentalWarningModal } from '@/components/timereport/ParentalWarningModal'
 import { BulkAbsenceModal } from '@/components/timereport/BulkAbsenceModal'
@@ -101,6 +102,8 @@ function buildCalendarGrid(year: number, month: number): (Date | null)[] {
 
 
 export function TimeReportPage() {
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
   const today = new Date()
   const [currentYear,  setCurrentYear]  = useState(today.getFullYear())
   const [currentMonth, setCurrentMonth] = useState(today.getMonth() + 1)
@@ -445,7 +448,7 @@ export function TimeReportPage() {
                 {!weekend && !isRedDay && entries.map((e, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center gap-1.5 rounded px-1.5 py-1 mb-0.5"
+                    className="flex items-center gap-1.5 rounded-[3px] px-1.5 py-1 mb-0.5"
                     style={{
                       borderLeft: `2px solid ${ENTRY_ACCENT[e.dayType]}`,
                       background: ENTRY_BG[e.dayType],
@@ -455,7 +458,7 @@ export function TimeReportPage() {
                       style={{ color: ENTRY_ACCENT[e.dayType] }}>
                       {fmt(e.hours)}
                     </span>
-                    <span className="text-[10px] text-text-2 leading-none truncate">
+                    <span className={clsx('text-[10px] leading-none truncate', isDark ? 'text-white' : 'text-text-2')}>
                       {e.dayType === 'INTERNAL' && e.internalType
                         ? getInternalTypeLabel(e.internalType)
                         : getDayLabel(e.dayType)}
@@ -598,14 +601,15 @@ function MetricBlock({ label, value, color, subtext }: {
 
 // ── AbsenceChip ───────────────────────────────────────────────
 
-function AbsenceChip({ label, value, color, bg, border }: {
+function AbsenceChip({ label, value, color, bg }: {
   label: string; value: string; color: string; bg: string; border: string
 }) {
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px]"
-      style={{ background: bg, border: `1px solid ${border}` }}>
-      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: color }} />
-      <span className="text-text-2">{label}</span>
+    <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] text-[11px]"
+      style={{ background: bg, borderLeft: `2px solid ${color}` }}>
+      <span className={clsx('leading-none', isDark ? 'text-white' : 'text-text-2')}>{label}</span>
       <span className="font-semibold font-mono tabular-nums" style={{ color }}>{value}</span>
     </div>
   )

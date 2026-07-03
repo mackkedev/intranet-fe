@@ -15,8 +15,8 @@ function tabClass({ isActive }: { isActive: boolean }) {
   return (
     'px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ' +
     (isActive
-      ? 'border-text-1 text-text-1'
-      : 'border-transparent text-text-3 hover:text-text-2')
+      ? 'border-purple text-purple-light'
+      : 'border-transparent text-text-3 hover:text-text-1')
   )
 }
 
