@@ -17,5 +17,5 @@ export function readLogoutLog(): void {
 
 // Expose on window so it's callable from DevTools console without imports
 if (typeof window !== 'undefined') {
-  (window as Record<string, unknown>).__readLogoutLog = readLogoutLog
+  (window as unknown as Record<string, unknown>).__readLogoutLog = readLogoutLog
 }
