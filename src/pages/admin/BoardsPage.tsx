@@ -998,6 +998,7 @@ function NameModal({
     <Modal
       title={title}
       onClose={onClose}
+      disableBackdropClose
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Avbryt</Button>

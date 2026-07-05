@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { signInWithPopup, signInWithEmailAndPassword } from 'firebase/auth'
 import { auth, provider } from '@/lib/firebase'
@@ -13,7 +13,6 @@ export function LoginPage() {
   const [error,    setError]    = useState<string | null>(null)
 
   const { employee, loading, authError } = useAuth()
-  const spotlightRef = useRef<HTMLDivElement>(null)
 
   // Navigate once AuthContext resolves a valid employee
   useEffect(() => {
@@ -22,13 +21,6 @@ export function LoginPage() {
 
   // Don't flash the form if already authenticated
   if (!loading && employee) return null
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!spotlightRef.current) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    spotlightRef.current.style.left = `${e.clientX - rect.left}px`
-    spotlightRef.current.style.top  = `${e.clientY - rect.top}px`
-  }
 
   const handleGoogle = async () => {
     setError(null)
@@ -66,10 +58,7 @@ export function LoginPage() {
   }
 
   return (
-    <div
-      className="min-h-screen bg-bg flex items-center justify-center px-4 relative"
-      onMouseMove={handleMouseMove}
-    >
+    <div className="login-page min-h-screen bg-bg flex items-center justify-center px-4 relative">
       {/* Animated background */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="bg-orb bg-orb-1" />
@@ -78,21 +67,6 @@ export function LoginPage() {
         <div className="bg-orb bg-orb-4" />
         <div className="bg-orb bg-orb-5" />
         <div className="bg-orb bg-orb-6" />
-
-        {/* Mouse-following cyan spotlight */}
-        <div
-          ref={spotlightRef}
-          className="absolute rounded-full pointer-events-none"
-          style={{
-            width: '320px',
-            height: '320px',
-            background: 'radial-gradient(circle, rgba(34,211,238,0.45) 0%, rgba(6,182,212,0.18) 45%, transparent 70%)',
-            filter: 'blur(18px)',
-            left: '-600px',
-            top: '-600px',
-            transform: 'translate(-50%, -50%)',
-          }}
-        />
       </div>
 
       <div className="w-full max-w-sm relative">

@@ -22,14 +22,15 @@ export function useInactivityLogout(): InactivityState {
   const [showWarning, setShowWarning] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(WARNING_SECONDS)
 
-  const logoutTimerRef   = useRef<number>(0)
   const warningTimerRef  = useRef<number>(0)
   const debounceTimerRef = useRef<number>(0)
   const countdownRef     = useRef<number>(0)
   const lastActivityRef  = useRef<number>(Date.now())
+  // Wall-clock timestamp of when the logout should fire — set in resetTimers,
+  // read by the countdown interval so it always shows accurate remaining seconds.
+  const logoutAtRef      = useRef<number>(0)
 
   const clearTimers = useCallback(() => {
-    clearTimeout(logoutTimerRef.current)
     clearTimeout(warningTimerRef.current)
     clearTimeout(debounceTimerRef.current)
     clearInterval(countdownRef.current)
@@ -42,10 +43,30 @@ export function useInactivityLogout(): InactivityState {
     // Navigation handled by onAuthStateChanged → setEmployee(null) → ProtectedLayout <Navigate>
   }, [clearTimers])
 
+  // Starts (or restarts) the countdown interval.  Uses Date.now() on every tick
+  // so the display always reflects real elapsed time, regardless of how often the
+  // interval actually fires (Chrome throttles setInterval in background tabs).
+  // Logout is triggered here — when the countdown hits 0 — making it the single
+  // source of truth instead of a parallel setTimeout that could fire early.
+  const startCountdown = useCallback(() => {
+    clearInterval(countdownRef.current)
+    countdownRef.current = window.setInterval(() => {
+      const remaining = Math.max(Math.ceil((logoutAtRef.current - Date.now()) / 1000), 0)
+      setSecondsLeft(remaining)
+      if (remaining <= 0) {
+        clearInterval(countdownRef.current)
+        void doLogout(`Nedräknaren nådde noll (${INACTIVITY_LIMIT / 60000} min inaktivitet)`)
+      }
+    }, 500)
+  }, [doLogout])
+
   const resetTimers = useCallback(() => {
     clearTimers()
     setShowWarning(false)
-    lastActivityRef.current = Date.now()
+
+    const now = Date.now()
+    lastActivityRef.current = now
+    logoutAtRef.current     = now + INACTIVITY_LIMIT
 
     warningTimerRef.current = window.setTimeout(() => {
       console.info(
@@ -53,17 +74,10 @@ export function useInactivityLogout(): InactivityState {
         ` (${new Date().toLocaleTimeString('sv-SE')})`
       )
       setShowWarning(true)
-      setSecondsLeft(WARNING_SECONDS)
-      countdownRef.current = window.setInterval(() => {
-        setSecondsLeft(s => (s > 0 ? s - 1 : 0))
-      }, 1000)
+      setSecondsLeft(Math.ceil(WARNING_BEFORE / 1000))
+      startCountdown()
     }, INACTIVITY_LIMIT - WARNING_BEFORE)
-
-    logoutTimerRef.current = window.setTimeout(
-      () => void doLogout(`Inaktivitetstimern gick ut (${INACTIVITY_LIMIT / 60000} min)`),
-      INACTIVITY_LIMIT
-    )
-  }, [clearTimers, doLogout])
+  }, [clearTimers, startCountdown])
 
   const handleActivity = useCallback(() => {
     clearTimeout(debounceTimerRef.current)
@@ -90,10 +104,10 @@ export function useInactivityLogout(): InactivityState {
     function handleVisibilityChange() {
       if (document.visibilityState !== 'visible') return
 
-      const elapsed      = Date.now() - lastActivityRef.current
-      const elapsedMin   = Math.round(elapsed / 60000)
-      const limitMin     = INACTIVITY_LIMIT / 60000
-      const warningMin   = (INACTIVITY_LIMIT - WARNING_BEFORE) / 60000
+      const elapsed    = Date.now() - lastActivityRef.current
+      const elapsedMin = Math.round(elapsed / 60000)
+      const limitMin   = INACTIVITY_LIMIT / 60000
+      const warningMin = (INACTIVITY_LIMIT - WARNING_BEFORE) / 60000
 
       console.info(
         `[Inactivity] Flik synlig igen — ${elapsedMin} min sedan senaste aktivitet` +
@@ -105,25 +119,19 @@ export function useInactivityLogout(): InactivityState {
           `Synlighetsändring: ${elapsedMin} min inaktivitet överstiger gränsen ${limitMin} min`
         )
       } else if (elapsed >= INACTIVITY_LIMIT - WARNING_BEFORE) {
-        const secondsRemaining = Math.max(
-          Math.ceil((INACTIVITY_LIMIT - elapsed) / 1000),
-          0,
-        )
         console.info(
-          `[Inactivity] Varningsfönstret — ${secondsRemaining}s kvar till utloggning`
+          `[Inactivity] Varningsfönstret — ${Math.ceil((logoutAtRef.current - Date.now()) / 1000)}s kvar`
         )
-        clearInterval(countdownRef.current)
         setShowWarning(true)
-        setSecondsLeft(secondsRemaining)
-        countdownRef.current = window.setInterval(() => {
-          setSecondsLeft(s => (s > 0 ? s - 1 : 0))
-        }, 1000)
+        // logoutAtRef.current is already correct (set in resetTimers).
+        // Restart the countdown interval so it runs now that the tab is visible.
+        startCountdown()
       }
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
-  }, [doLogout])
+  }, [doLogout, startCountdown])
 
   return { showWarning, secondsLeft, dismiss: resetTimers }
 }

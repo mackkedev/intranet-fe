@@ -86,7 +86,7 @@ export function InactivityWarningModal({ secondsLeft, onDismiss }: Props) {
           <Button variant="secondary" onClick={handleLogout}>
             Logga ut
           </Button>
-          <Button onClick={onDismiss}>
+          <Button autoFocus onClick={onDismiss}>
             Stanna inloggad
           </Button>
         </div>

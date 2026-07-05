@@ -76,6 +76,7 @@ export function EditClientModal({ client, onClose }: Props) {
     <Modal
       title="Redigera kund"
       onClose={onClose}
+      disableBackdropClose
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Avbryt</Button>

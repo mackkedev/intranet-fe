@@ -59,6 +59,7 @@ export function EditProfileModal({ employee, isAdmin, onClose }: Props) {
     <Modal
       title="Redigera profil"
       onClose={onClose}
+      disableBackdropClose
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Avbryt</Button>

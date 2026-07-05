@@ -37,8 +37,7 @@ api.interceptors.response.use(
         return Promise.reject(err)
       }
 
-      writeLogoutLog(`API: 401 (kod: ${code ?? 'okänd'}) på ${err.config?.url} — omdirigerar till /login`)
-      window.location.href = '/login'
+      writeLogoutLog(`API: 401 (kod: ${code ?? 'okänd'}) på ${err.config?.url} — avvisar request`)
     }
     return Promise.reject(err)
   }

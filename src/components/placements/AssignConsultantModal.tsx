@@ -154,6 +154,7 @@ export function AssignConsultantModal({ employee, onClose }: Props) {
     <Modal
       title="Tilldela konsult"
       onClose={onClose}
+      disableBackdropClose
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Avbryt</Button>

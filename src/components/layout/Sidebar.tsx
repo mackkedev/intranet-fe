@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext'
 import { useReadNews } from '@/context/ReadNewsContext'
 import { useNewsFeed } from '@/hooks/useNews'
 import { auth } from '@/lib/firebase'
+import { writeLogoutLog } from '@/lib/logoutLog'
 import { Avatar } from '@/components/ui/Avatar'
 import clsx from 'clsx'
 
@@ -328,7 +329,7 @@ export function Sidebar() {
             <p className="text-xs font-medium text-text-1 truncate">{displayName}</p>
           </div>
           <button
-            onClick={() => auth.signOut()}
+            onClick={() => { writeLogoutLog('Sidebar: användaren klickade "Logga ut"'); auth.signOut() }}
             title="Logga ut"
             className="opacity-0 group-hover:opacity-100 transition-opacity text-text-3 hover:text-danger p-0.5"
           >
