@@ -10,6 +10,7 @@ import { Spinner, EmptyState, Button } from '@/components/ui'
 import { DatePicker } from '@/components/ui/DatePicker'
 import { EditClientModal } from '@/components/crm/EditClientModal'
 import { SWEDISH_MONTHS, formatSwedishDate } from '@/lib/dateUtils'
+import { InterviewTab } from '@/components/crm/InterviewTab'
 import type { ClientDto, AssignmentDto, NoteDto } from '@/types'
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -233,7 +234,7 @@ function NoteItem({ note }: { note: NoteDto }) {
 
 // ── Page ───────────────────────────────────────────────────────
 
-type Tab = 'consultants' | 'notes'
+type Tab = 'consultants' | 'notes' | 'interviews'
 
 export function CrmDetailPage() {
   const { id }        = useParams<{ id: string }>()
@@ -376,18 +377,22 @@ export function CrmDetailPage() {
 
         {/* Tabs */}
         <div className="flex gap-1 border-b border-subtle -mb-2">
-          {(['consultants', 'notes'] as const).map(t => (
+          {([
+            { id: 'consultants' as Tab,  label: 'Konsulter'    },
+            { id: 'interviews'  as Tab,  label: 'Intervjuer'   },
+            { id: 'notes'       as Tab,  label: 'Anteckningar' },
+          ]).map(t => (
             <button
-              key={t}
-              onClick={() => setTab(t)}
+              key={t.id}
+              onClick={() => setTab(t.id)}
               className={[
                 'px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors',
-                tab === t
+                tab === t.id
                   ? 'border-purple text-purple-light'
                   : 'border-transparent text-text-3 hover:text-text-1',
               ].join(' ')}
             >
-              {t === 'consultants' ? 'Konsulter' : 'Anteckningar'}
+              {t.label}
             </button>
           ))}
         </div>
@@ -586,6 +591,12 @@ export function CrmDetailPage() {
             )}
           </div>
         )}
+
+        {/* ── Interviews tab ── */}
+        {tab === 'interviews' && id && (
+          <InterviewTab clientId={id} clientName={client.companyName} />
+        )}
+
       </div>
 
       {editing && <EditClientModal client={client} onClose={() => setEditing(false)} />}

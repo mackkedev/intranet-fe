@@ -59,7 +59,7 @@ export function EmployeeListPage() {
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(false)
 
-  const { isSuperAdmin } = useAuth()
+  const { isAdmin } = useAuth()
   const { data: employees, isLoading } = useEmployees()
 
   const filtered = (employees ?? []).filter(e => {
@@ -74,7 +74,7 @@ export function EmployeeListPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-semibold text-text-1">Anställda</h1>
-          {isSuperAdmin && <Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
+          {isAdmin && <Button onClick={() => setModal(true)}>Bjud in anställd</Button>}
         </div>
 
         {/* Tab bar */}
@@ -112,7 +112,7 @@ export function EmployeeListPage() {
           <EmptyState
             title="Inga anställda ännu"
             description="Bjud in din första teammedlem för att komma igång."
-            action={isSuperAdmin ? <Button onClick={() => setModal(true)}>Bjud in anställd</Button> : undefined}
+            action={isAdmin ? <Button onClick={() => setModal(true)}>Bjud in anställd</Button> : undefined}
           />
         ) : !filtered.length && query ? (
           <EmptyState

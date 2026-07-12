@@ -26,9 +26,10 @@ import { OnboardingChecklist } from '@/components/employees/OnboardingChecklist'
 import { HardwareSection } from '@/components/employees/HardwareSection'
 import { useAuth } from '@/context/AuthContext'
 import api from '@/lib/api'
-import type { BenefitDto, AssignmentDto, UnplacedDto } from '@/types'
+import { useEmployeeInterviews } from '@/hooks/useInterviews'
+import type { BenefitDto, AssignmentDto, UnplacedDto, InterviewDto } from '@/types'
 
-type TabId = 'profil' | 'uppdrag' | 'resurser' | 'admin'
+type TabId = 'profil' | 'uppdrag' | 'intervjuer' | 'resurser' | 'admin'
 
 // ── Design primitives ─────────────────────────────────────────
 
@@ -525,7 +526,8 @@ export function EmployeeDetailPage() {
   const uploadContract = useUploadContract(id ?? '')
   const uploadCV       = useUploadCV(id ?? '')
 
-  const { data, isLoading, error } = useEmployee(id ?? '')
+  const { data, isLoading, error }          = useEmployee(id ?? '')
+  const { data: interviews = [], isLoading: interviewsLoading } = useEmployeeInterviews(id ?? '')
 
   if (isLoading) {
     return <div className="flex items-center justify-center py-24"><Spinner size="lg" /></div>
@@ -558,10 +560,11 @@ export function EmployeeDetailPage() {
     : 'bg-bg-hover text-text-2 border border-subtle'
 
   const tabs: { id: TabId; label: string }[] = [
-    { id: 'profil',   label: 'Profil'   },
-    { id: 'uppdrag',  label: 'Uppdrag'  },
-    { id: 'resurser', label: 'Resurser' },
-    { id: 'admin',    label: 'Admin'    },
+    { id: 'profil',    label: 'Profil'     },
+    { id: 'uppdrag',   label: 'Uppdrag'   },
+    { id: 'intervjuer', label: 'Intervjuer' },
+    { id: 'resurser',  label: 'Resurser'  },
+    { id: 'admin',     label: 'Admin'     },
   ]
 
   const startEditBenefits = () => {
@@ -745,6 +748,70 @@ export function EmployeeDetailPage() {
                         </span>
                       </div>
                     ))}
+                  </div>
+                )}
+              </SectionCard>
+            </div>
+          )}
+
+          {/* ── Intervjuer ─────────────────────────────────── */}
+          {activeTab === 'intervjuer' && (
+            <div className="space-y-4">
+              <SectionCard title={`Intervjuhistorik (${interviews.length})`}>
+                {interviewsLoading ? (
+                  <div className="flex justify-center py-4"><span className="text-xs text-text-3">Laddar…</span></div>
+                ) : interviews.length === 0 ? (
+                  <p className="text-[13px] text-text-3">Inga intervjuer registrerade.</p>
+                ) : (
+                  <div>
+                    {interviews.map((iv: InterviewDto) => {
+                      const d = new Date(iv.scheduledAt)
+                      const dateStr = d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })
+                      const timeStr = d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+                      const outcomeMap: Record<string, string> = {
+                        SUCCESSFUL:          'Intervju klarad',
+                        DECLINED_BY_CLIENT:  'Klienten avböjde',
+                        CONSULTANT_DECLINED: 'Konsulten avböjde',
+                        NO_RESPONSE:         'Inget svar',
+                      }
+                      const statusColor = iv.status === 'COMPLETED'
+                        ? 'text-text-3'
+                        : iv.status === 'AWAITING_FEEDBACK'
+                        ? 'text-warning'
+                        : 'text-purple-light'
+                      return (
+                        <div key={iv.id} className="flex items-start justify-between gap-3 py-3 border-b border-subtle last:border-0 last:pb-0 first:pt-0">
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-medium text-text-1">{iv.clientName}</p>
+                            {iv.position && (
+                              <p className="text-[11px] text-text-3 mt-0.5">{iv.position}</p>
+                            )}
+                            <p className="text-[11px] text-text-3 mt-0.5">{dateStr} · {timeStr} · {iv.location}</p>
+                            {iv.interviewerName && (
+                              <p className="text-[11px] text-text-3 mt-0.5">
+                                {iv.interviewerName}{iv.interviewerRole ? ` · ${iv.interviewerRole}` : ''}
+                              </p>
+                            )}
+                            {iv.outcome && (
+                              <p className="text-[11px] text-text-2 mt-0.5">{outcomeMap[iv.outcome] ?? iv.outcome}</p>
+                            )}
+                            {iv.comments.length > 0 && (
+                              <div className="mt-1.5 space-y-1">
+                                {iv.comments.map(c => (
+                                  <p key={c.id} className="text-[11px] text-text-2">
+                                    <span className="font-medium text-text-3">{c.authorName}: </span>
+                                    <span className="whitespace-pre-wrap">{c.content}</span>
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <span className={`text-[11px] font-medium shrink-0 mt-0.5 ${statusColor}`}>
+                            {iv.status === 'BOOKED' ? 'Bokad' : iv.status === 'AWAITING_FEEDBACK' ? 'Väntar' : 'Klar'}
+                          </span>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </SectionCard>

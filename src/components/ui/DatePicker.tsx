@@ -61,6 +61,9 @@ export function DatePicker({ value, onChange, min, max, placeholder = 'Välj dat
           if (!open && !value && min) setViewDate(parseISO(min))
           setOpen(o => !o)
         }}
+        onKeyDown={e => {
+          if (e.key === 'Tab' || e.key === 'Escape') setOpen(false)
+        }}
         className="field-input w-full text-left flex items-center justify-between gap-2"
       >
         <span className={selected ? 'text-text-1' : 'text-text-3'}>
@@ -81,6 +84,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = 'Välj dat
           <div className="flex items-center justify-between mb-3">
             <button
               type="button"
+              tabIndex={-1}
               onClick={() => setViewDate(d => subMonths(d, 1))}
               className="w-7 h-7 flex items-center justify-center rounded hover:bg-bg-hover text-text-2 hover:text-text-1 transition-colors"
             >
@@ -91,6 +95,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = 'Välj dat
             </span>
             <button
               type="button"
+              tabIndex={-1}
               onClick={() => setViewDate(d => addMonths(d, 1))}
               className="w-7 h-7 flex items-center justify-center rounded hover:bg-bg-hover text-text-2 hover:text-text-1 transition-colors"
             >
@@ -119,6 +124,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = 'Välj dat
                 <button
                   key={day.toISOString()}
                   type="button"
+                  tabIndex={-1}
                   disabled={disabled}
                   onClick={() => select(day)}
                   className={[
@@ -140,6 +146,7 @@ export function DatePicker({ value, onChange, min, max, placeholder = 'Välj dat
           <div className="mt-2 pt-2 border-t border-subtle flex justify-end">
             <button
               type="button"
+              tabIndex={-1}
               onClick={() => { select(new Date()); setViewDate(new Date()) }}
               className="text-xs text-purple-light hover:text-text-1 transition-colors"
             >

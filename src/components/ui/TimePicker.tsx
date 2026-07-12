@@ -52,6 +52,9 @@ export function TimePicker({ value, onChange, disabled, className }: TimePickerP
         type="button"
         disabled={disabled}
         onClick={() => setOpen(v => !v)}
+        onKeyDown={e => {
+          if (e.key === 'Tab' || e.key === 'Escape') setOpen(false)
+        }}
         className={clsx(
           'flex items-center gap-2 w-full px-3 py-2 bg-bg-input border rounded transition-colors text-left',
           open    ? 'border-purple'  : 'border-mild hover:border-mild',
@@ -89,6 +92,7 @@ export function TimePicker({ value, onChange, disabled, className }: TimePickerP
               >
                 <button
                   type="button"
+                  tabIndex={-1}
                   onMouseDown={e => {
                     e.preventDefault()
                     onChange(t)

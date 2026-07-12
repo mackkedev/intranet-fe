@@ -134,12 +134,14 @@ function YearPlanCalendar({
   month,
   catStyles,
   onChipClick,
+  onDayClick,
 }: {
   activities:  YearPlanActivityDto[]
   year:        number
   month:       number
   catStyles:   CategoryStyle
   onChipClick: (a: YearPlanActivityDto) => void
+  onDayClick?: (date: string) => void
 }) {
   const cells    = buildCalendarCells(new Date(year, month - 1, 1))
   const currentM = month - 1
@@ -167,19 +169,24 @@ function YearPlanCalendar({
             return (
               <div
                 key={col}
+                onClick={() => inM && onDayClick?.(toDateStr(date))}
                 className={[
                   'min-h-[78px] border-b border-r border-subtle last:border-r-0 p-1.5 flex flex-col gap-0.5',
                   isLastRow && 'border-b-0',
                   !inM      && 'opacity-50',
+                  inM && onDayClick && 'cursor-pointer group/cell hover:bg-bg-hover/40 transition-colors',
                 ].filter(Boolean).join(' ')}
               >
-                <div className="mb-0.5">
+                <div className="mb-0.5 flex items-center justify-between">
                   {today && inM ? (
                     <span className="w-5 h-5 rounded-full bg-purple inline-flex items-center justify-center text-white text-[11px] font-semibold">
                       {date.getDate()}
                     </span>
                   ) : (
                     <span className="text-[11px] text-text-3">{date.getDate()}</span>
+                  )}
+                  {inM && onDayClick && (
+                    <span className="text-[11px] text-text-3 opacity-0 group-hover/cell:opacity-60 transition-opacity leading-none select-none">+</span>
                   )}
                 </div>
 
@@ -189,7 +196,7 @@ function YearPlanCalendar({
                     <button
                       key={a.id}
                       type="button"
-                      onClick={() => onChipClick(a)}
+                      onClick={e => { e.stopPropagation(); onChipClick(a) }}
                       title={a.title}
                       className="w-full flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] text-left leading-tight hover:opacity-75 transition-opacity"
                       style={{ background: s.bg }}
@@ -268,6 +275,11 @@ export function YearPlanMonthPage() {
 
   const openAddModal = () => {
     setAddForm(baseForm(monthFirst))
+    setShowAddModal(true)
+  }
+
+  const openAddModalForDay = (dateStr: string) => {
+    setAddForm(baseForm(dateStr))
     setShowAddModal(true)
   }
 
@@ -413,6 +425,7 @@ export function YearPlanMonthPage() {
               month={month}
               catStyles={catStyles}
               onChipClick={a => setViewActivity(a)}
+              onDayClick={openAddModalForDay}
             />
           )}
         </motion.div>

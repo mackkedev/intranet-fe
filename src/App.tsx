@@ -84,12 +84,12 @@ export default function App() {
           <Route path="/admin/practical-info"     element={<PracticalInfoPage />} />
           <Route path="/admin/year-plan"           element={<YearPlanPage />} />
           <Route path="/admin/year-plan/:year/:month" element={<YearPlanMonthPage />} />
+          <Route path="/settings"                      element={<SettingsPage />} />
         </Route>
 
         {/* SuperAdmin only */}
         <Route element={<SuperAdminLayout />}>
           <Route path="/superadmin/payroll" element={<PayrollOverviewPage />} />
-          <Route path="/settings"           element={<SettingsPage />} />
         </Route>
       </Route>
 

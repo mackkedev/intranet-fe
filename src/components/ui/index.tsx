@@ -152,6 +152,38 @@ export function Modal({ title, onClose, children, footer, disableBackdropClose =
   )
 }
 
+// ── ConfirmModal ──────────────────────────────────────────────
+export function ConfirmModal({
+  title, message, confirmLabel = 'Ta bort', cancelLabel = 'Avbryt',
+  danger = true, loading = false, onConfirm, onClose,
+}: {
+  title:         string
+  message:       ReactNode
+  confirmLabel?: string
+  cancelLabel?:  string
+  danger?:       boolean
+  loading?:      boolean
+  onConfirm:     () => void
+  onClose:       () => void
+}) {
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>{cancelLabel}</Button>
+          <Button variant={danger ? 'danger' : 'primary'} loading={loading} onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-sm text-text-2">{message}</p>
+    </Modal>
+  )
+}
+
 // ── Card ──────────────────────────────────────────────────────
 export function Card({ title, children, className }: {
   title?:    string

@@ -228,8 +228,7 @@ const employeeLinks = [
 ]
 
 const superAdminLinks = [
-  { to: '/superadmin/payroll', label: 'Löneunderlag', icon: <IconPayroll />  },
-  { to: '/settings',           label: 'Inställningar', icon: <IconSettings /> },
+  { to: '/superadmin/payroll', label: 'Löneunderlag', icon: <IconPayroll /> },
 ]
 
 const adminLinks = [
@@ -319,6 +318,11 @@ export function Sidebar() {
           </>
         )}
       </nav>
+
+      {/* Settings — pinned above user footer */}
+      {isAdmin && (
+        <SidebarItem to="/settings" label="Inställningar" icon={<IconSettings />} />
+      )}
 
       {/* User footer */}
       <div className="border-t border-subtle px-3 py-3 space-y-1">

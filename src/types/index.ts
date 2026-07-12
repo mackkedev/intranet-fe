@@ -558,6 +558,65 @@ export interface CreateHardwareRequest {
   purchaseDate: string | null
 }
 
+// ── Interviews ────────────────────────────────────────────────
+export type InterviewStatus  = 'BOOKED' | 'AWAITING_FEEDBACK' | 'COMPLETED'
+export type InterviewOutcome = 'SUCCESSFUL' | 'DECLINED_BY_CLIENT' | 'CONSULTANT_DECLINED' | 'NO_RESPONSE'
+
+export interface InterviewCommentDto {
+  id:         string
+  authorName: string
+  content:    string
+  createdAt:  string
+}
+
+export interface InterviewDto {
+  id:                  string
+  clientId:            string
+  clientName:          string
+  employeeId:          string
+  employeeName:        string
+  employeeJobTitle:    string | null
+  employeeAvatarUrl:   string | null
+  scheduledAt:         string
+  location:            string
+  position:            string | null
+  interviewerName:     string | null
+  interviewerRole:     string | null
+  status:              InterviewStatus
+  outcome:             InterviewOutcome | null
+  confirmationSent:    boolean
+  comments:            InterviewCommentDto[]
+  createdAt:           string
+}
+
+export interface CreateInterviewRequest {
+  clientId:         string
+  employeeId:       string
+  scheduledAt:      string
+  location:         string
+  position:         string
+  interviewerName:  string
+  interviewerRole:  string
+  sendConfirmation: boolean
+}
+
+export interface UpdateInterviewRequest {
+  scheduledAt?:     string
+  location?:        string
+  position?:        string
+  interviewerName?: string
+  interviewerRole?: string
+}
+
+export interface CompleteInterviewRequest {
+  outcome: InterviewOutcome
+  comment: string
+}
+
+export interface AddInterviewCommentRequest {
+  content: string
+}
+
 // ── Year plan ─────────────────────────────────────────────────
 export type YearPlanCategory = 'EVENT' | 'MEETUP' | 'LUNCH' | 'SOCIAL_MEDIA' | 'GENERAL'
 

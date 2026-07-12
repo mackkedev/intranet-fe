@@ -451,7 +451,7 @@ export function SettingsPage() {
   const { showToast } = useToast()
   const { employee, isSuperAdmin, isAdmin } = useAuth()
 
-  const [activeSection,    setActiveSection]    = useState<Section>('användare')
+  const [activeSection,    setActiveSection]    = useState<Section>(isSuperAdmin ? 'användare' : 'kategorier')
   const [catTab,           setCatTab]           = useState<CatTab>('NEWS')
   const [oauthStep,        setOauthStep]        = useState(0)
   const [polling,          setPolling]          = useState(false)

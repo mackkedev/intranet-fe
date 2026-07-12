@@ -166,8 +166,8 @@
 
   input, select, textarea {
     @apply bg-bg-input border border-mild rounded text-text-1 text-sm
-           placeholder:text-text-3 outline-none
-           focus:border-purple focus:ring-0;
+           placeholder:text-text-3 outline-none;
+    &:focus { border-color: rgba(157, 95, 245, 0.65); }
   }
 
   ::-webkit-scrollbar {
@@ -243,8 +243,9 @@
 
   .field-select {
     @apply w-full pl-3 pr-8 py-2 bg-bg-input border border-mild rounded-lg text-sm
-           text-text-1 focus:border-purple focus:outline-none transition-colors
+           text-text-1 focus:outline-none transition-colors
            appearance-none cursor-pointer;
+    &:focus { border-color: rgba(157, 95, 245, 0.65); }
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b80' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 10px center;
@@ -261,7 +262,8 @@
   .field-input {
     @apply w-full px-3 py-2 bg-bg-input border border-mild rounded text-sm
            text-text-1 placeholder:text-text-3
-           focus:border-purple focus:outline-none transition-colors;
+           focus:outline-none transition-colors;
+    &:focus { border-color: rgba(157, 95, 245, 0.65); }
     &:-webkit-autofill,
     &:-webkit-autofill:hover,
     &:-webkit-autofill:focus {

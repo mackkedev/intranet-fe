@@ -3,6 +3,7 @@ import api from '@/lib/api'
 import type {
   NewsListDto,
   NewsPostDetailDto,
+  NewsPostDto,
   ApiResponse,
 } from '@/types'
 
@@ -70,6 +71,15 @@ export function usePublishNews(id: string) {
       qc.setQueryData(['news', updated.id], updated)
       qc.invalidateQueries({ queryKey: ['news'] })
     },
+  })
+}
+
+export function useNewsDrafts() {
+  return useQuery({
+    queryKey: ['news', 'drafts'],
+    queryFn:  () =>
+      api.get<ApiResponse<NewsPostDto[]>>('/api/news/drafts')
+         .then(r => r.data.data),
   })
 }
 

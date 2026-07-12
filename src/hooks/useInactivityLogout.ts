@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { writeLogoutLog } from '@/lib/logoutLog'
 
-const INACTIVITY_LIMIT = 5 * 60 * 1000   // 30 min — warning at 28 min, logout at 30 min
+const INACTIVITY_LIMIT = 30 * 60 * 1000   // 30 min — warning at 28 min, logout at 30 min
 const WARNING_BEFORE   =  2 * 60 * 1000   // show warning this many ms before logout
 const RESET_DEBOUNCE   =  3 * 1000        // throttle activity resets to once every 3 s
 export const WARNING_SECONDS = WARNING_BEFORE / 1000

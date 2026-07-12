@@ -4,7 +4,7 @@ import { useForm, Controller, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCreateNews } from '@/hooks/useNews'
+import { useCreateNews, useNewsDrafts } from '@/hooks/useNews'
 import { useCategories } from '@/hooks/useCategories'
 import { useCreateEvent } from '@/hooks/useEvents'
 import { useToast } from '@/components/ui/Toast'
@@ -39,6 +39,38 @@ const eventSchema = z.object({
 
 type NewsForm  = z.infer<typeof newsSchema>
 type EventForm = z.infer<typeof eventSchema>
+
+// ── Draft list ─────────────────────────────────────────────────
+
+function DraftsList() {
+  const navigate           = useNavigate()
+  const { data: drafts }   = useNewsDrafts()
+
+  if (!drafts?.length) return null
+
+  return (
+    <div className="space-y-2">
+      <p className="section-label">Utkast ({drafts.length})</p>
+      <div className="bg-bg-card border border-subtle rounded-xl divide-y divide-subtle">
+        {drafts.map(draft => (
+          <button
+            key={draft.id}
+            type="button"
+            onClick={() => navigate(`/news/${draft.id}`)}
+            className="w-full flex items-center justify-between gap-3 px-5 py-3 text-left hover:bg-bg-hover transition-colors group"
+          >
+            <span className="text-sm font-medium text-text-1 group-hover:text-purple-light transition-colors truncate">
+              {draft.title}
+            </span>
+            <span className="text-xs text-text-3 shrink-0">
+              {new Date(draft.createdAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short' })}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 // ── Type selector card ─────────────────────────────────────────
 
@@ -103,8 +135,13 @@ function NewsForm({ onDone }: { onDone: () => void }) {
         {
           onSuccess: created => {
             qc.setQueryData(['news', created.id], created)
-            showToast(publish ? 'Inlägg publicerat' : 'Inlägg sparat som utkast', 'success')
-            navigate(`/news/${created.id}`)
+            if (publish) {
+              showToast('Inlägg publicerat', 'success')
+              navigate(`/news/${created.id}`)
+            } else {
+              showToast('Utkast sparat', 'success')
+              onDone()
+            }
           },
         }
       )
@@ -405,6 +442,9 @@ export function PublishPage() {
             }
           />
         </div>
+
+        {/* Draft list */}
+        <DraftsList />
 
         {/* Form area */}
         {type === 'news' && (
