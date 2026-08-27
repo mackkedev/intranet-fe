@@ -136,9 +136,7 @@ export function EmployeeListPage() {
                 {filtered.map(emp => {
                   const name  = fullName(emp)
                   const title = emp.profile?.jobTitle ?? '—'
-                  const start = emp.profile?.startDate
-                    ? format(new Date(emp.profile.startDate), 'MMM yyyy')
-                    : '—'
+                  const start = emp.profile?.startDate ?? '—'
                   const today             = format(new Date(), 'yyyy-MM-dd')
                   const isEffectiveActive = emp.isActive ||
                     (!!emp.terminationDate && emp.terminationDate >= today)

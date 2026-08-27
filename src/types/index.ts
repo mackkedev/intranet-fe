@@ -54,6 +54,7 @@ export interface InviteEmployeeRequest {
   jobTitle?:       string
   role:            'ADMIN' | 'EMPLOYEE'
   salaryForm:      SalaryForm
+  startDate:       string | null
   employmentDate:  string | null
 }
 

@@ -44,6 +44,7 @@ export function InviteEmployeeModal({ onClose }: Props) {
         jobTitle:       data.jobTitle,
         role:           data.role,
         salaryForm:     data.salaryForm,
+        startDate:      data.employmentDate || null,
         employmentDate: data.employmentDate || null,
       },
       {

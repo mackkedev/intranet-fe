@@ -638,7 +638,7 @@ export function EmployeeDetailPage() {
                   <ProfileField label="Nödkontakt"    value={p?.emergencyContact} />
                   <ProfileField
                     label="Startdatum"
-                    value={p?.startDate ? format(new Date(p.startDate), 'd MMM yyyy', { locale: sv }) : null}
+                    value={p?.startDate ?? null}
                   />
                   <ProfileField
                     label="Födelsedatum"
